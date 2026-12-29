@@ -19,22 +19,36 @@ const YEDEK = (() => {
     for (const s of b) if (!Array.isArray(s) || s.length !== 25 || !s.every(x => int(x, 0, 15)) || s.reduce((a, c) => a + c, 0) > 15) return null;
     return b.map(s => s.slice());
   }
+  function scoreClean(s) {
+    s = obj(s); if (![s.me, s.opp, s.len].every(v => int(v, 1, 64)) || s.me > s.len || s.opp > s.len) return null;
+    const r = { me: s.me, opp: s.opp, len: s.len, post: !!s.post }; if (s.craw === true) r.craw = true; return r;
+  }
+  const MV = /^[a-z0-9/*() ]{3,60}$/;
   const pips = b => [b[1], b[0]].map(s => s.reduce((a, c, i) => a + c * (i + 1), 0));
   function ownClean(o, k) {
     o = obj(o); const x = obj(o.x), b = board(x.b);
     if (!b || !time(o.t) || !has(k.themes, x.theme)) return null;
     const base = { b, theme: x.theme, pip: pips(b), ply: int(x.ply, 0, 9) ? x.ply : 2 };
+    if (x.cube !== undefined) { const c = obj(x.cube); if (!int(c.v, 1, 4096) || !int(c.owner, -1, 1)) return null; base.cube = { v: c.v, owner: c.owner }; }
+    let score = null; if (x.score != null) { score = scoreClean(x.score); if (!score) return null; }
     if (o.k === 'move') {
-      const h = arr(x.h).slice(0, 5).map(m => { m = obj(m); const p = probs(m.p); return typeof m.m === 'string' && /^[a-z0-9/*() ]{3,60}$/.test(m.m) && num(m.eq, -10, 10) && p ? { m: m.m, eq: m.eq, p } : null; });
+      const h = arr(x.h).slice(0, 5).map(m => { m = obj(m); const p = probs(m.p); return typeof m.m === 'string' && MV.test(m.m) && num(m.eq, -10, 10) && p ? { m: m.m, eq: m.eq, p } : null; });
       if (!h.length || h.includes(null) || !Array.isArray(x.dice) || x.dice.length !== 2 || !x.dice.every(d => int(d, 1, 6))) return null;
+      if (score) base.score = score;
       return { k: 'move', t: o.t, x: Object.assign(base, { dice: x.dice.slice(), h }) };
     }
     if (o.k !== 'cube') return null;
     const p = probs(x.p);
     if (!p || ![x.nd, x.dt, x.dp].every(v => num(v, -10, 10)) || !has(k.acts, x.act) || typeof x.take !== 'boolean' || typeof x.txt !== 'string' || !/^[A-Za-z, ]{1,60}$/.test(x.txt)) return null;
-    let score = null;
-    if (x.kind === 'match') { const s = obj(x.score); if (![s.me, s.opp, s.len].every(v => int(v, 1, 64))) return null; score = { me: s.me, opp: s.opp, len: s.len, post: !!s.post }; }
+    if ((x.kind === 'match') !== !!score) return null;
     return { k: 'cube', t: o.t, x: Object.assign(base, { nd: x.nd, dt: x.dt, dp: x.dp, txt: x.txt, act: x.act, take: x.take, kind: score ? 'match' : 'money', score, p }) };
+  }
+  function histClean(h, k) {
+    const r = { t: h.t, len: h.len, level: h.level, me: h.me, op: h.op, n: h.n, loss: h.loss };
+    if (int(h.mn, 0, 1e6) && num(h.ml, 0, 1e6) && int(h.cn, 0, 1e6) && num(h.cl, 0, 1e6)) Object.assign(r, { mn: h.mn, ml: h.ml, cn: h.cn, cl: h.cl });
+    const errs = arr(h.errs).slice(0, 10).map(obj).map(e => { const o = ownClean(e.o, k); return o && num(e.loss, 0, 20) && int(e.no, 1, 1e4) && typeof e.mine === 'string' && (MV.test(e.mine) || ['Double', 'No double', 'Take', 'Pass'].includes(e.mine)) ? { loss: e.loss, no: e.no, mine: e.mine, o } : null; }).filter(Boolean);
+    if (errs.length) r.errs = errs;
+    return r;
   }
   // text -> temiz veri; yedek dosyası değilse null. k = { areas, themes, acts, lessons }
   function parse(text, k) {
@@ -49,7 +63,7 @@ const YEDEK = (() => {
     const box = {}; Object.entries(obj(d.box)).forEach(([x, v]) => { const i = id(x); if (i && int(v, 0, 5)) box[i] = v; });
     const done = {}; k.lessons.forEach(l => { if (has(obj(d.done), l) && d.done[l]) done[l] = 1; });
     const hist = arr(d.hist).map(obj).filter(h => time(h.t) && int(h.len, 0, 64) && int(h.level, 0, 3) && int(h.me, 0, 1e6) && int(h.op, 0, 1e6) && int(h.n, 0, 1e6) && num(h.loss, 0, 1e6))
-      .map(h => ({ t: h.t, len: h.len, level: h.level, me: h.me, op: h.op, n: h.n, loss: h.loss }));
+      .map(h => histClean(h, k));
     return { att, box, done, own, hist };
   }
 

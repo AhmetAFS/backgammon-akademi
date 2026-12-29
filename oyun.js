@@ -6,7 +6,7 @@ const OYUN = (() => {
   const eqf = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3).replace('.', ',');
   const mE = x => Math.round(x * 1000);
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const KEY = 'bgAkademi.oyun.v1', TUTOR = 2, ALL = 4000;
+  const KEY = 'bgAkademi.oyun.v1', TUTOR = 2, ALL = 4000, TOP = 10, KEEP = 20; // maç başına saklanan hata, hatası saklanan maç sayısı
   // ply: motorun derinliği; noise: hamle ve küp değerlerine eklenen rastgele sapma (equity)
   const LEVELS = [
     { t: 'Başlangıç', s: 'sık hata yapar', ply: 0, noise: .12 }, { t: 'Orta', s: 'arada hata yapar', ply: 0, noise: .045 },
@@ -23,23 +23,26 @@ const OYUN = (() => {
   async function view() {
     const r = ++run; sel = null; G = P.G;
     if (!G) return setup();
+    if (!G.s) G.s = null; // eski sürümde başlamış maçta hamle/küp ayrımı yok
+    G.errs = G.errs.map(e => e.o ? e : { loss: e.loss, no: e.no, mine: e.mine, o: APP.toOwn(e) }).filter(e => e.o);
     shell(); draw(); actions([], 'Motor hazırlanıyor…');
     try { E = await ANALIZ.engine(); } catch (e) { if (alive(r)) actions([{ t: 'Tekrar dene', pri: 1, f: view }], 'Motor yüklenemedi.'); return; }
     if (alive(r)) go(r);
   }
   function setup() {
-    const s = P.set, h = P.hist.slice(-8).reverse(), ln = n => n ? n + ' puanlık maç' : 'Para oyunu (sınırsız)';
+    const s = P.set, h = P.hist.slice(-KEEP).reverse(), ln = n => n ? n + ' puanlık maç' : 'Para oyunu (sınırsız)';
     $('#main').innerHTML = `<section class="wrap"><h1>Motora karşı oyna</h1>
-<p class="lead">GNU Backgammon'a karşı küp ve Crawford kuralıyla tam maç. Değerlendirme açıksa her kararından sonra ne kadar kaybettiğini görürsün. İnternet gerekmez.</p>
+<p class="lead">GNU Backgammon'a karşı küp ve Crawford kuralıyla tam maç. Kararların değerlendirilir; maç bitince hatalarını görür, onlardan sınav çözersin. İnternet gerekmez.</p>
 <div class="card"><div class="grid2 gset">
 <label>Oyun <select id="gl">${[1, 3, 5, 7, 9, 11, 0].map(n => `<option value="${n}" ${s.len === n ? 'selected' : ''}>${ln(n)}</option>`).join('')}</select></label>
 <label>Rakip seviyesi <select id="gv">${LEVELS.map((l, i) => `<option value="${i}" ${s.level === i ? 'selected' : ''}>${l.t}: ${l.s}</option>`).join('')}</select></label></div>
-<label class="chk"><input type="checkbox" id="gt" ${s.tutor ? 'checked' : ''}> Her kararımdan sonra hatamı göster</label>
+<label class="chk"><input type="checkbox" id="gt" ${s.tutor ? 'checked' : ''}> Hatamı maç sırasında, her kararımdan sonra göster</label>
 <div class="row"><button class="btn pri" id="gs">Oyunu başlat</button></div></div>
-${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><thead><tr><th>Tarih</th><th>Oyun</th><th>Seviye</th><th>Sonuç</th><th>Ortalama kayıp</th></tr></thead><tbody>${h.map(x => `<tr><td>${new Date(x.t).toLocaleDateString('tr-TR')}</td><td>${ln(x.len)}</td><td>${LEVELS[x.level].t}</td><td><b class="${x.me > x.op ? 'pos' : x.me < x.op ? 'neg' : ''}">${x.me}–${x.op}</b></td><td>${x.n ? mE(x.loss / x.n) + ' mEMG / karar' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><thead><tr><th>Tarih</th><th>Oyun</th><th>Seviye</th><th>Sonuç</th><th>Ortalama kayıp</th><th>Analiz</th></tr></thead><tbody>${h.map(x => `<tr><td>${new Date(x.t).toLocaleDateString('tr-TR')}</td><td>${ln(x.len)}</td><td>${LEVELS[x.level].t}</td><td><b class="${x.me > x.op ? 'pos' : x.me < x.op ? 'neg' : ''}">${x.me}–${x.op}</b></td><td>${x.n ? mE(x.loss / x.n) + ' mEMG / karar' : '—'}</td><td>${x.n ? `<button class="btn sm" data-h="${x.t}">Aç</button>` : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+    document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => showMatch(+b.dataset.h));
     $('#gs').onclick = () => {
       P.set = { len: +$('#gl').value, level: +$('#gv').value, tutor: $('#gt').checked };
-      P.G = { m: K.newMatch(P.set.len), level: P.set.level, tutor: P.set.tutor, n: 0, loss: 0, errs: [], games: 0 };
+      P.G = { m: K.newMatch(P.set.len), level: P.set.level, tutor: P.set.tutor, n: 0, loss: 0, s: { mn: 0, ml: 0, cn: 0, cl: 0 }, errs: [], games: 0 };
       G = P.G; newGame(); save(); view();
     };
   }
@@ -58,9 +61,11 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     const pts = G.m.cube * mult, over = K.settle(G.m, side, mult);
     G.phase = over ? 'over' : 'end'; G.dice = null;
     G.note = `${side ? 'Oyunu kazandın' : 'Oyunu motor kazandı'}${how || MULT[mult]}: ${pts} puan.${over ? (side ? ' Maç senin!' : ' Maçı motor aldı.') : G.m.crawford ? ' Sıradaki oyun Crawford: küp kullanılmaz.' : ''}`;
-    if (over) P.hist.push(result());
+    if (over) G.t = finish();
   }
-  const result = () => ({ t: Date.now(), len: G.m.len, level: G.level, me: G.m.score[1], op: G.m.score[0], n: G.n, loss: G.loss });
+  const result = () => ({ t: Date.now(), len: G.m.len, level: G.level, me: G.m.score[1], op: G.m.score[0], n: G.n, loss: G.loss, ...(G.s || {}), errs: G.errs.slice(0, TOP) });
+  const trim = l => l.map((h, i) => { if (!h.errs || i >= l.length - KEEP) return h; const c = { ...h }; delete c.errs; return c; });
+  function finish() { const h = result(); P.hist = trim(P.hist.concat(h)); return h.t; }
 
   /* ---------- akış ---------- */
   function go(r) {
@@ -74,10 +79,10 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   }
   async function decide(r, dbl) {
     const can = K.canDouble(G.m, 1);
-    if (can && (dbl || G.tutor)) {
+    if (can) {
       actions([], dbl ? 'Motor double teklifini düşünüyor…' : 'Küp kararın değerlendiriliyor…'); await wait(30); if (!alive(r)) return;
     }
-    if (can && G.tutor) cubeFeed(G.b, 1, dbl ? 'D' : 'ND');
+    if (can) cubeFeed(G.b, 1, dbl ? 'D' : 'ND');
     if (dbl) {
       const L = LEVELS[G.level], c = E.cube(G.b, L.ply, K.info(G.m, 1));
       if (c.dt + noise(L) / 2 <= c.dp) { G.m.cube *= 2; G.m.owner = 0; G.note = `Motor take dedi. Küp ${G.m.cube}, motorda.`; }
@@ -106,7 +111,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     actions(off.concat(back), `${G.note && !started ? G.note + ' ' : ''}Kalan zar: ${G.left.join(' · ')}. ${sel == null ? (G.b[1][24] ? 'Önce bardaki taşı gir.' : 'Oynayacağın taşı seç.') : 'Yeşil hanelerden birini seç.'}`);
   }
   async function confirm(r) {
-    if (G.tutor && G.undo.length) {
+    if (G.undo.length) {
       actions([], 'Hamlen değerlendiriliyor…'); await wait(30); if (!alive(r)) return;
       moveFeed();
     }
@@ -141,7 +146,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   }
   function humanTake(r) {
     const act = async take => {
-      if (G.tutor) { actions([], 'Kararın değerlendiriliyor…'); await wait(30); if (!alive(r)) return; cubeFeed(K.swap(G.b), 0, take ? 'T' : 'P'); }
+      actions([], 'Kararın değerlendiriliyor…'); await wait(30); if (!alive(r)) return; cubeFeed(K.swap(G.b), 0, take ? 'T' : 'P');
       if (take) { G.m.cube *= 2; G.m.owner = 1; G.asked = true; G.phase = 'cpu'; G.note = `Take dedin. Küp ${G.m.cube}, sende.`; }
       else endGame(0, 1, ' (pass dedin)');
       go(r);
@@ -149,7 +154,10 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     actions([{ t: 'Take', pri: 1, f: () => act(true) }, { t: 'Pass', f: () => act(false) }], `Motor double dedi: küp ${G.m.cube * 2} olacak. Pass dersen ${G.m.cube} puan kaybedersin.`);
   }
   function gameEnd(r) { actions([{ t: 'Sonraki oyun', pri: 1, f: () => { newGame(); go(r); } }], G.note); }
-  function matchEnd() { actions([{ t: 'Yeni maç', pri: 1, f: () => { P.G = null; save(); view(); } }], G.note); }
+  function matchEnd() {
+    actions([{ t: 'Yeni maç', pri: 1, f: () => { P.G = null; save(); view(); } }], G.note);
+    $('#gf').innerHTML = ''; report($('#ge'), P.hist.find(h => h.t === G.t) || result());
+  }
 
   function noise(L) { return L.noise ? L.noise * (Math.random() + Math.random() + Math.random() - 1.5) : 0; }
 
@@ -157,8 +165,10 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   const grade = l => l < .005 ? ['good', '✓ En iyi karar'] : l < .02 ? ['good', '✓ Çok yakın'] : l < .05 ? ['bad', 'Küçük hata'] : l < .1 ? ['bad', 'Hata'] : ['bad', 'Büyük hata'];
   function note(loss, html, err) {
     const [c, t] = grade(loss); G.n++; G.loss += loss;
-    G.feed = `<div class="reveal ${c}"><h3>${t}${loss >= .005 ? ` (−${mE(loss)} mEMG)` : ''}</h3>${html}</div>`;
-    if (loss >= .02) { err.loss = loss; err.no = G.games; G.errs.push(err); G.errs.sort((a, b) => b.loss - a.loss); G.errs.length = Math.min(G.errs.length, 20); }
+    if (G.s) { const k = err.kind === 'move' ? 'm' : 'c'; G.s[k + 'n']++; G.s[k + 'l'] += loss; }
+    if (G.tutor) G.feed = `<div class="reveal ${c}"><h3>${t}${loss >= .005 ? ` (−${mE(loss)} mEMG)` : ''}</h3>${html}</div>`;
+    const o = loss >= .02 && APP.toOwn(err);
+    if (o) { G.errs.push({ loss, no: G.games, mine: err.mine, o }); G.errs.sort((a, b) => b.loss - a.loss); G.errs.length = Math.min(G.errs.length, 20); }
   }
   function moveFeed() {
     const inf = K.info(G.m, 1), all = E.moves(G.b0, G.dice[0], G.dice[1], TUTOR, inf, ALL);
@@ -190,9 +200,9 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
 <div id="gf"></div><div id="ge"></div>
 <div class="row end"><button class="btn sm ghost" id="gq">Maçı bırak</button></div></section>`;
     $('#gq').onclick = () => {
-      $('#gq').outerHTML = '<span id="gq">Maç silinecek, emin misin? <button class="btn sm" id="gy">Evet, bırak</button> <button class="btn sm ghost" id="gx">Vazgeç</button></span>';
+      $('#gq').outerHTML = `<span id="gq">${G.m.len ? 'Maç silinecek, emin misin?' : 'Yarım kalan oyun sayılmaz; biten oyunların sonucu kaydedilir.'} <button class="btn sm" id="gy">Evet, bırak</button> <button class="btn sm ghost" id="gx">Vazgeç</button></span>`;
       $('#gx').onclick = view;
-      $('#gy').onclick = () => { if (!G.m.len && G.games > 1 && G.phase !== 'over') P.hist.push(result()); P.G = null; save(); view(); };
+      $('#gy').onclick = () => { const t = !G.m.len && (G.games > 1 || G.phase === 'end') ? finish() : 0; P.G = null; save(); t ? showMatch(t) : view(); };
     };
     shown = '';
   }
@@ -214,23 +224,41 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     $('#gf').innerHTML = G.feed || '';
     drawErrs();
   }
+  const errList = l => `<ul class="errs">${l.map((e, i) => `<li><span>${e.no}. oyun · ${e.o.k === 'move' ? `${e.o.x.dice.join('-')}: ${esc(e.mine)}` : `Küp: ${esc(e.mine)}`}</span><span class="neg">−${mE(e.loss)}</span><button class="btn sm" data-err="${i}">İncele</button></li>`).join('')}</ul><div id="gx1"></div>`;
+  const bindErrs = l => document.querySelectorAll('[data-err]').forEach(b => b.onclick = () => inspect(l[+b.dataset.err]));
   function drawErrs() {
+    if (G.phase === 'over') return; // yerini maç özeti alır
     const k = G.errs.length + '/' + G.n; if (feedShown === k && $('#ge').innerHTML) return; feedShown = k;
-    $('#ge').innerHTML = G.tutor && G.n ? `<h2>Bu maçtaki kararların</h2><p class="muted">${G.n} karar, ortalama kayıp <b>${mE(G.loss / G.n)} mEMG</b>.${G.errs.length ? ' En büyük hataların:' : ' Henüz hata yok.'}</p>
-<ul class="errs">${G.errs.map((e, i) => `<li><span>${e.no}. oyun · ${e.kind === 'move' ? `${e.dice.join('-')}: ${esc(e.mine)}` : `Küp: ${esc(e.mine)}`}</span><span class="neg">−${mE(e.loss)}</span><button class="btn sm" data-err="${i}">İncele</button></li>`).join('')}</ul><div id="gx1"></div>` : '';
-    document.querySelectorAll('[data-err]').forEach(b => b.onclick = () => inspect(G.errs[+b.dataset.err]));
+    $('#ge').innerHTML = G.tutor && G.n ? `<h2>Bu maçtaki kararların</h2><p class="muted">${G.n} karar, ortalama kayıp <b>${mE(G.loss / G.n)} mEMG</b>.${G.errs.length ? ' En büyük hataların:' : ' Henüz hata yok.'}</p>${errList(G.errs)}` : '';
+    bindErrs(G.errs);
+  }
+
+  /* ---------- maç özeti ---------- */
+  function report(host, h) {
+    const l = h.errs || [], tile = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`, avg = (n, x) => n ? mE(x / n) : '—';
+    host.innerHTML = `<h2>Maç özeti</h2>${h.n ? `<div class="stats big">${tile(`${h.me}–${h.op}`, 'sen – motor')}${tile(avg(h.n, h.loss), `mEMG / karar (${h.n} karar)`)}${h.mn != null ? tile(avg(h.mn, h.ml), `hamle (${h.mn})`) + tile(avg(h.cn, h.cl), `küp (${h.cn})`) : ''}</div>
+<p class="muted small">Karar başına ortalama kayıp; küçük olan iyidir. Zorunlu hamleler ve açık "double yok" kararları sayılmaz. Değerlendirme ${TUTOR}-ply.</p>` : '<p>Bu maçta değerlendirilen karar yok.</p>'}
+${l.length ? `<div class="row"><button class="btn pri" id="gz">Hatalarımdan sınav (${l.length} soru)</button><span class="small muted" id="gzt" role="status"></span></div><p class="small muted">Sorular Kendi pozisyonlarım'a eklenir, cevapların Gelişim sayfasına işlenir.</p><h3>En büyük hataların</h3>${errList(l)}` : h.n ? '<p>Bu maç için saklanan hata yok (yalnızca 20 mEMG ve üstü saklanır).</p>' : ''}`;
+    bindErrs(l);
+    if ($('#gz')) $('#gz').onclick = () => { if (!APP.quiz(l.map(e => e.o), 'Maç hataların')) $('#gzt').textContent = 'Sorular kaydedilemedi: depolama alanı dolu ya da kapalı.'; };
+  }
+  function showMatch(t) {
+    const h = P.hist.find(x => x.t === t); if (!h) return view();
+    run++; window.scrollTo(0, 0);
+    $('#main').innerHTML = `<section class="wrap"><p class="crumb"><button class="link" id="gbk">← Oyna</button></p><h1>${new Date(h.t).toLocaleDateString('tr-TR')} · ${h.len ? h.len + ' puanlık maç' : 'Para oyunu'}</h1><p class="muted">Rakip seviyesi: ${LEVELS[h.level].t}</p><div id="ge"></div></section>`;
+    $('#gbk').onclick = view; report($('#ge'), h);
   }
   function inspect(e) {
-    const h = $('#gx1'), mv = e.kind === 'move', owned = e.m.owner !== -1, human = mv || e.mine === 'Double' || e.mine === 'No double';
-    const cube = { v: e.m.cube === 1 && !owned ? 64 : e.m.cube, pos: e.m.owner === 1 ? 'me' : e.m.owner === 0 ? 'opp' : 'mid' }, o = { label: 'Hata pozisyonu', cube };
-    const best = Math.max(e.kind === 'cube' ? e.c.nd : 0, e.kind === 'cube' ? Math.min(e.c.dt, e.c.dp) : 0);
-    h.innerHTML = `<div class="card"><h3>${mv ? `${e.dice.join('-')} atışı` : 'Küp kararı: ' + esc(e.mine)}</h3>${human ? '' : '<p class="muted">Tahta double diyen motorun gözünden: açık taşlar motorun.</p>'}
-<div id="gxb">${BG.render(e.b, o)}</div>
-<div class="scroll"><table><thead><tr><th class="name">${mv ? 'Hamle' : 'Seçenek'}</th><th>Equity</th><th>Fark</th></tr></thead><tbody>${mv ? e.list.map((x, i) => `<tr class="${x.m === e.mine ? 'me' : ''}"><td class="name"><button class="link" data-mv="${i}">${esc(x.m)}</button></td><td>${eqf(x.eq)}</td><td>${i ? eqf(x.eq - e.list[0].eq) : '0'}</td></tr>`).join('') :
-        [['No double', e.c.nd], ['Double / Take', e.c.dt], ['Double / Pass', e.c.dp]].map(([t, v]) => `<tr><td class="name">${t}</td><td>${eqf(v)}</td><td>${eqf(v - best)}</td></tr>`).join('')}</tbody></table></div>
-<div class="row">${mv || !owned ? '<button class="btn sm pri" id="gxs">Soru olarak kaydet</button>' : ''}<button class="btn sm ghost" id="gxc">Kapat</button><span class="small muted" id="gxt" role="status"></span></div></div>`;
-    document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => BG.animate($('#gxb'), e.b, e.list[+b.dataset.mv].m, o));
-    if ($('#gxs')) $('#gxs').onclick = () => { const id = APP.addOwn(e); $('#gxt').textContent = id ? 'Kaydedildi: Sınavlar > Kendi pozisyonlarım.' : 'Kaydedilemedi.'; if (id) $('#gxs').disabled = true; };
+    const h = $('#gx1'), x = e.o.x, mv = e.o.k === 'move', c = x.cube || { v: 1, owner: -1 }, s = x.score;
+    const o = { label: 'Hata pozisyonu', cube: { v: c.v === 1 && c.owner === -1 ? 64 : c.v, pos: c.owner === 1 ? 'me' : c.owner === 0 ? 'opp' : 'mid' } };
+    const best = mv ? 0 : Math.max(x.nd, Math.min(x.dt, x.dp)), motor = e.mine === 'Take' || e.mine === 'Pass';
+    h.innerHTML = `<div class="card"><h3>${mv ? `${x.dice.join('-')} atışı` : 'Küp kararı: ' + esc(e.mine)}</h3><p class="muted">${motor ? 'Tahta double diyen motorun gözünden: açık taşlar motorun. ' : ''}${s ? `Skor: ${motor ? 'motor' : 'sen'} ${s.me}-away, ${motor ? 'sen' : 'motor'} ${s.opp}-away${s.craw ? ' (Crawford)' : ''}.` : 'Para oyunu.'}</p>
+<div id="gxb">${BG.render(x.b, o)}</div>
+<div class="scroll"><table><thead><tr><th class="name">${mv ? 'Hamle' : 'Seçenek'}</th><th>Equity</th><th>Fark</th></tr></thead><tbody>${mv ? x.h.map((y, i) => `<tr class="${y.m === e.mine ? 'me' : ''}"><td class="name"><button class="link" data-mv="${i}">${esc(y.m)}</button></td><td>${eqf(y.eq)}</td><td>${i ? eqf(y.eq - x.h[0].eq) : '0'}</td></tr>`).join('') :
+        [['No double', x.nd], ['Double / Take', x.dt], ['Double / Pass', x.dp]].map(([t, v]) => `<tr><td class="name">${t}</td><td>${eqf(v)}</td><td>${eqf(v - best)}</td></tr>`).join('')}</tbody></table></div>
+<div class="row"><button class="btn sm pri" id="gxs">Soru olarak kaydet</button><button class="btn sm ghost" id="gxc">Kapat</button><span class="small muted" id="gxt" role="status"></span></div></div>`;
+    document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => BG.animate($('#gxb'), x.b, x.h[+b.dataset.mv].m, o));
+    $('#gxs').onclick = () => { const id = APP.addRec(e.o); $('#gxt').textContent = id ? 'Kaydedildi: Sınavlar > Kendi pozisyonlarım.' : 'Kaydedilemedi.'; if (id) $('#gxs').disabled = true; };
     $('#gxc').onclick = () => { h.innerHTML = ''; };
     h.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
@@ -243,6 +271,6 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   }
   // yedek için maç sonuçları; kaydedilemezse hata verir ve eski liste kalır
   const history = () => P.hist;
-  function setHistory(h) { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, P, { hist: h }))); P.hist = h; }
+  function setHistory(h) { h = trim(h); localStorage.setItem(KEY, JSON.stringify(Object.assign({}, P, { hist: h }))); P.hist = h; }
   return { view, history, setHistory };
 })();

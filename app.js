@@ -47,7 +47,8 @@ function M(a, b, post) {
   if (post && b === 1) return ps[a - 1];
   return pre[a - 1][b - 1];
 }
-function takePoint(a, b, post) { const P = M(a, b - 1, post), L = M(a, b - 2, post), W = M(a - 2, b, post); return (P - L) / (W - L); }
+function takePoint(a, b, post, v = 1) { const P = M(a, b - v, post), L = M(a, b - 2 * v, post), W = M(a - 2 * v, b, post); // v: double öncesi küp
+  return (P - L) / (W - L); }
 function gammonTP(p) { // p = sırası gelen açısından [win, winG, winBG, loseG, loseBG]; taker açısından
   const lose = 1 - p[0], Wt = (lose + p[3] + p[4]) / lose, Lt = (p[0] + p[1] + p[2]) / p[0];
   return { Wt, Lt, dead: (Lt - .5) / (Wt + Lt), live: (Lt - .5) / (Wt + Lt + .5), takerWin: lose };
@@ -85,22 +86,34 @@ function themeOf(b) {
   return 'middle';
 }
 function ownItem(o, i) {
+  if (o.k === 'cube' && o.x.cube && o.x.cube.owner !== -1) return { id: 'u' + i, k: 'cube', own: true, x: o.x, areas: o.x.kind === 'match' ? ['macD', 'macT'] : ['kupD', 'kupT'] };
   if (o.k === 'cube') return { id: 'u' + i, k: 'cube', own: true, x: o.x, areas: o.x.kind === 'match' ? ['macD', 'macT'] : (o.x.theme === 'race' ? ['yaris', 'yaris'] : ['kupD', 'kupT']), race: o.x.theme === 'race' && o.x.kind !== 'match' };
   return { id: 'u' + i, k: 'move', own: true, x: o.x, areas: ['h-' + o.x.theme] };
 }
 window.APP = {
-  addOwn(r) {
-    if (!r) return null; let o;
-    const pip = [BG.pip(r.b[1]), BG.pip(r.b[0])], th = themeOf(r.b), when = Date.now();
+  // analiz/oyun sonucunu soru kaydına çevirir; skor ve küp konumu yalnızca varsayılandan farklıysa yazılır
+  toOwn(r) {
+    if (!r || (r.kind === 'cube' && r.c.cd === 15)) return null;
+    const m = r.m || { len: 0, cube: 1, owner: -1 }, x = { b: r.b, theme: themeOf(r.b), pip: [BG.pip(r.b[1]), BG.pip(r.b[0])], ply: r.ply };
+    const score = m.len ? { me: m.len - m.myScore, opp: m.len - m.oppScore, len: m.len, post: !m.crawford && (m.len - m.myScore === 1 || m.len - m.oppScore === 1) } : null;
+    if (score && m.crawford) score.craw = true;
+    if (m.cube !== 1 || m.owner !== -1) x.cube = { v: m.cube, owner: m.owner };
     if (r.kind === 'cube') {
-      const c = r.c; if (c.cd === 15) return null;
-      const dbl = Math.min(c.dt, c.dp), act = dbl > c.nd ? 'D' : (/^Too good/.test(r.txt) ? 'TG' : 'ND'), take = c.dt < c.dp;
-      const m = r.m, score = m.len ? { me: m.len - m.myScore, opp: m.len - m.oppScore, len: m.len, post: !m.crawford && (m.len - m.myScore === 1 || m.len - m.oppScore === 1) } : null;
-      o = { k: 'cube', t: when, x: { b: r.b, nd: c.nd, dt: c.dt, dp: c.dp, txt: r.txt, act, take, theme: th, kind: m.len ? 'match' : 'money', score, p: c.p, pip, ply: r.ply } };
-    } else o = { k: 'move', t: when, x: { b: r.b, dice: r.dice, h: r.list.slice(0, 5).map(h => ({ m: h.m, eq: h.eq, p: h.p })), theme: th, pip, ply: r.ply } };
-    OWN.push(o); try { localStorage.setItem(OWNKEY, JSON.stringify(OWN)); } catch (e) { return null; }
+      const c = r.c, dbl = Math.min(c.dt, c.dp);
+      Object.assign(x, { nd: c.nd, dt: c.dt, dp: c.dp, txt: r.txt, act: dbl > c.nd ? 'D' : (/^Too good/.test(r.txt) ? 'TG' : 'ND'), take: c.dt < c.dp, kind: score ? 'match' : 'money', score, p: c.p });
+    } else { Object.assign(x, { dice: r.dice, h: r.list.slice(0, 5).map(h => ({ m: h.m, eq: h.eq, p: h.p })) }); if (score) x.score = score; }
+    return { k: r.kind === 'cube' ? 'cube' : 'move', t: r.t || Date.now(), x };
+  },
+  // aynı soru ikinci kez eklenmez; soru numarasını döndürür, kaydedilemezse null
+  addRec(o) {
+    if (!o) return null;
+    const sig = q => JSON.stringify([q.k, q.x.b, q.x.dice || 0, q.x.score ? [q.x.score.me, q.x.score.opp, q.x.score.len, !!q.x.score.craw] : 0, q.x.cube ? [q.x.cube.v, q.x.cube.owner] : 0]), s = sig(o), i = OWN.findIndex(q => sig(q) === s);
+    if (i >= 0) return 'u' + i;
+    OWN.push(o); try { localStorage.setItem(OWNKEY, JSON.stringify(OWN)); } catch (e) { OWN.pop(); return null; }
     const it = ownItem(o, OWN.length - 1); ITEMS.push(it); BYID[it.id] = it; return it.id;
-  }
+  },
+  addOwn(r) { return this.addRec(this.toOwn(r)); },
+  quiz(list, name) { const ids = [...new Set(list.map(o => this.addRec(o)).filter(Boolean))]; if (ids.length) startQuiz(name, ids, '#oyna'); return ids.length; }
 };
 function record(id, area, ok, loss) { S.att.push({ id, a: area, ok: ok ? 1 : 0, l: Math.round((loss || 0) * 10000) / 10000, t: Date.now() }); save(); }
 function bump(id, ok) { S.box[id] = ok ? Math.min(5, (S.box[id] || 0) + 1) : 0; save(); }
@@ -345,16 +358,19 @@ function finish() {
 <div class="bars">${Object.entries(byA).map(([a, [t, o]]) => `<div class="bar"><span class="bl">${esc(AREAS[a]?.[0] || a)}</span><span class="bt"><i style="width:${(o / t * 100).toFixed(0)}%" class="${o / t < .6 ? 'lo' : o / t < .8 ? 'mid' : 'hi'}"></i></span><span class="bv">${o}/${t}</span></div>`).join('')}</div>
 <div class="row"><a class="btn pri" href="#gelisim">Gelişim alanlarını gör</a><a class="btn" href="${Q.back}">Geri dön</a></div></section>`;
 }
+const cubeOf = x => x.cube || { v: 1, owner: -1 };
+const cubeTxt = x => { const c = cubeOf(x); return c.owner === -1 ? 'küp ortada' : `küp ${c.v}, ${c.owner === 1 ? 'sende' : 'rakipte'}`; };
+const cubeLook = x => { const c = cubeOf(x); return { v: c.v === 1 && c.owner === -1 ? 64 : c.v, pos: c.owner === 1 ? 'me' : c.owner === 0 ? 'opp' : 'mid' }; };
 function scoreLine(x) {
-  if (x.kind !== 'match') return 'Para oyunu · küp ortada · Jacoby yok';
-  const s = x.score; return `${s.len || 7} puanlık maç · sen <b>${s.me}-away</b>, rakip <b>${s.opp}-away</b>${s.post ? ' (post-Crawford)' : ''} · küp ortada`;
+  if (!x.score) return `Para oyunu · ${cubeTxt(x)} · Jacoby yok`;
+  const s = x.score; return `${s.len || 7} puanlık maç · sen <b>${s.me}-away</b>, rakip <b>${s.opp}-away</b>${s.craw ? ' (Crawford oyunu)' : s.post ? ' (post-Crawford)' : ''} · ${cubeTxt(x)}`;
 }
 function cubeQ(it) {
   const x = it.x, race = it.race;
   main().innerHTML = shell(it, `<p class="ctx">${scoreLine(x)}${race ? ' · temas yok' : ''} · tema: ${THEME[x.theme] || x.theme}</p>
-<div class="qboard">${BG.render(x.b, { cube: { v: 64, pos: 'mid' }, label: 'Küp kararı pozisyonu' })}</div>
+<div class="qboard">${BG.render(x.b, { cube: cubeLook(x), label: 'Küp kararı pozisyonu' })}</div>
 <div class="pipline"><button class="btn sm ghost" id="pipb">Pip sayısını göster</button><span id="pipv"></span></div>
-<div class="ask" id="a1"><p><b>1.</b> Sıra sende, zar atmadan önce. Küp ortada. Kararın?</p><div class="opts">${['ND', 'D', 'TG'].map(k => `<button class="opt" data-a="${k}">${ACT[k]}</button>`).join('')}</div></div>
+<div class="ask" id="a1"><p><b>1.</b> Sıra sende, zar atmadan önce; ${cubeTxt(x)}. Kararın?</p><div class="opts">${['ND', 'D', 'TG'].map(k => `<button class="opt" data-a="${k}">${ACT[k]}</button>`).join('')}</div></div>
 <div class="ask" id="a2" hidden><p><b>2.</b> Şimdi rakibin yerindesin: double gelirse?</p><div class="opts"><button class="opt" data-t="1">Take</button><button class="opt" data-t="0">Pass</button></div></div><div id="rev"></div>`);
   $('#pipb').onclick = () => { $('#pipv').textContent = `Sen ${x.pip[0]} · rakip ${x.pip[1]}`; $('#pipb').remove(); };
   let a1;
@@ -374,7 +390,7 @@ function revealCube(it, a1, take) {
   document.querySelectorAll('[data-t]').forEach(b => { if ((b.dataset.t === '1') === x.take) b.classList.add('right'); });
   let extra = '';
   if (x.kind === 'match') {
-    const s = x.score, tp = takePoint(s.opp, s.me, s.post), mc = x.moneyCmp || null;
+    const s = x.score, tp = takePoint(s.opp, s.me, s.post, cubeOf(x).v), mc = x.moneyCmp || null;
     extra = mc ? `<p>Bu skorda rakibin ölü küp, gammonsuz take point'i <b>${pct(tp)}</b> (para: %25). Rakibin bu pozisyondaki kazanma şansı ${pct(1 - x.p[0])}; gammonlar ve küp sahipliği motor kararında hesaba katıldı.</p>
 <p>Aynı pozisyon para oyununda: <b>${ACT[mc.act]} / ${mc.take ? 'Take' : 'Pass'}</b> (ND ${eqf(mc.nd)}, D/T ${eqf(mc.dt)}). ${mc.act !== x.act || mc.take !== x.take ? '<b>Skor kararı değiştiriyor.</b>' : 'Skor kararı değiştirmiyor.'}</p>` : `<p>Bu skorda rakibin ölü küp, gammonsuz take point'i <b>${pct(tp)}</b> (para: %25). Rakibin kazanma şansı ${pct(1 - x.p[0])}.</p>`;
   } else if (!it.race) {
@@ -392,9 +408,9 @@ function revealCube(it, a1, take) {
 function moveQ(it) {
   const x = it.x, open = it.k === 'open', dice = open ? x.d : x.dice, b = open ? BG.START : x.b;
   const cand = (open ? x.h.slice(0, 4) : x.h).map((h, i) => ({ ...h, i }));
-  const opts = shuffle(cand);
-  main().innerHTML = shell(it, `<p class="ctx">${open ? 'Açılış · ' : ''}Atışın: <b>${dice[0]}-${dice[1]}</b>${open ? '' : ' · tema: ' + (THEME[x.theme] || x.theme) + ` · pip: sen ${x.pip[0]}, rakip ${x.pip[1]}`}</p>
-<div class="qboard"><div id="bd">${BG.render(b, { label: 'Hamle pozisyonu' })}</div><div class="dice onb" id="qd"></div></div>
+  const opts = shuffle(cand), look = it.own ? { cube: cubeLook(x) } : {};
+  main().innerHTML = shell(it, `<p class="ctx">${open ? 'Açılış · ' : ''}Atışın: <b>${dice[0]}-${dice[1]}</b>${open ? '' : ' · tema: ' + (THEME[x.theme] || x.theme) + ` · pip: sen ${x.pip[0]}, rakip ${x.pip[1]}`}${it.own ? '<br>' + scoreLine(x) : ''}</p>
+<div class="qboard"><div id="bd">${BG.render(b, { label: 'Hamle pozisyonu', ...look })}</div><div class="dice onb" id="qd"></div></div>
 <div class="ask"><p>En iyi hamleyi seç:</p><div class="opts col">${opts.map(o => `<button class="opt" data-m="${o.i}">${esc(o.m)}</button>`).join('')}</div></div><div id="rev"></div>`);
   BG.roll($('#qd'), dice);
   document.querySelectorAll('[data-m]').forEach(bt => bt.onclick = async () => {
@@ -407,7 +423,7 @@ function moveQ(it) {
 <div class="scroll"><table><thead><tr><th class="name">Hamle</th><th>Equity</th><th>Fark</th><th>Kazanma</th><th>Gammon</th></tr></thead><tbody>${cand.map(h => `<tr class="${h === c ? 'me' : ''}"><td class="name">${esc(h.m)}</td><td>${eqf(h.eq)}</td><td>${h.eq - best.eq ? eqf(h.eq - best.eq) : '0'}</td><td>${pct(h.p[0])}</td><td>${pct(h.p[1])}</td></tr>`).join('')}</tbody></table></div>
 <div class="row"><button class="btn sm" id="pb">En iyi hamleyi oynat</button>${c !== best ? '<button class="btn sm ghost" id="pc">Benim hamlemi oynat</button>' : ''}</div>
 <p class="small muted">GNU Backgammon ${x.ply != null ? x.ply : 3}-ply, cubeful; motorun standart hamle filtresiyle açıkça zayıf adaylar daha sığ derinlikte kalır. Seçenekler motorun ilk adaylarıdır.</p></div>${nextBtn()}`;
-    const play = m => BG.animate($('#bd'), b, m, { label: 'Hamle' });
+    const play = m => BG.animate($('#bd'), b, m, { label: 'Hamle', ...look });
     $('#pb').onclick = () => play(best.m); if ($('#pc')) $('#pc').onclick = () => play(c.m);
     bindNext(); play(best.m);
   });

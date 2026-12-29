@@ -24,6 +24,11 @@ try {
   const m2 = YEDEK.merge(d, rt(B)); ok('aynı yedek ikinci kez: değişiklik yok', J(m2.data) === J(d) && Object.values(m2.added).every(x => !x));
   const back = YEDEK.merge(B, rt(d)).data; ok('iki yönde aynı içerik', back.att.length === d.att.length && back.own.length === 2 && back.hist.length === 2);
   ok('boş cihaza yükleme', J(YEDEK.merge({ att: [], box: {}, done: {}, own: [], hist: [] }, rt(B)).data.box) === J(B.box));
+  const o2 = mv(8, 9); o2.x.score = { me: 1, opp: 3, len: 5, post: false, craw: true }; const o3 = cu(9); o3.x.cube = { v: 2, owner: 1 };
+  const H = { ...hi(300), mn: 30, ml: 1, cn: 10, cl: .2, errs: [{ loss: .3, no: 1, mine: '13/7 8/7', o: o2 }, { loss: .1, no: 2, mine: 'No double', o: o3 }] }, D5 = { att: [], box: {}, done: {}, own: [o2, o3], hist: [H] };
+  ok('maç hataları, skor ve küp konumu taşınıyor', C(rt(D5)) === C(D5));
+  const bh = JSON.parse(J(D5)); bh.hist[0].errs[0].mine = '<img src=x>'; bh.hist[0].errs[1].o.x.cube.v = '<img>'; bh.hist[0].errs.push(null); bh.own[1].x.score = null; const cb = rt(bh);
+  ok('maç hatalarında bozuk alanlar atılıyor', !cb.hist[0].errs && cb.hist[0].mn === 30 && cb.own.length === 1 && !J(cb).includes('<img'));
   ok('girdi değişmiyor', A.att.length === 2 && A.own.length === 1 && A.hist.length === 1);
   ok('yabancı dosyalar reddediliyor', [ '', '{', '[]', 'null', '{"a":1}', '{"app":"baska","v":1}'].every(t => YEDEK.parse(t, K) === null));
   ok('daha yeni sürüm ayırt ediliyor', YEDEK.parse('{"app":"bg-akademi","v":2}', K).newer === true);
