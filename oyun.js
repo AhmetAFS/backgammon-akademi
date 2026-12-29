@@ -12,10 +12,10 @@ const OYUN = (() => {
     { t: 'Başlangıç', s: 'sık hata yapar', ply: 0, noise: .12 }, { t: 'Orta', s: 'arada hata yapar', ply: 0, noise: .045 },
     { t: 'İleri', s: '0-ply, bilerek hata yapmaz', ply: 0, noise: 0 }, { t: 'Usta', s: '2-ply, en güçlü', ply: 2, noise: 0 }];
   // mod: 0 antrenman, 1 turnuva (saat var, pip ve değerlendirme gizli), 2 turnuva + arada pip soruları
-  const MODES = ['Antrenman', 'Turnuva', 'Turnuva + pip soruları'], PER_POINT = 120000, DELAY = 12000;
+  const MODES = ['Antrenman', 'Turnuva', 'Turnuva + pip soruları'], POINT = [60, 90, 120, 150, 180], WAIT = [0, 5, 8, 10, 12, 15]; // puan başına süre ve ek süre seçenekleri (saniye)
   const MULT = { 1: '', 2: ' (gammon)', 3: ' (backgammon)' };
-  let P = { G: null, hist: [], set: { len: 5, level: 2, tutor: true, mode: 0 } };
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.set) P = Object.assign(P, x); } catch (e) { }
+  let P = { G: null, hist: [], set: { len: 5, level: 2, tutor: true, mode: 0, pp: 120, dl: 12 } };
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.set) P = Object.assign(P, x, { set: Object.assign({}, P.set, x.set) }); } catch (e) { }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
   let run = 0, sel = null, E = null;
   let G = P.G; // sürmekte olan maç
@@ -32,26 +32,31 @@ const OYUN = (() => {
     if (alive(r)) go(r);
   }
   function setup() {
-    const s = P.set, h = P.hist.slice(-KEEP).reverse(), ln = n => n ? n + ' puanlık maç' : 'Para oyunu (sınırsız)';
+    const s = P.set, h = P.hist.slice(-KEEP).sort((a, b) => b.t - a.t), ln = n => n ? n + ' puanlık maç' : 'Para oyunu (sınırsız)';
     $('#main').innerHTML = `<section class="wrap"><h1>Motora karşı oyna</h1>
 <p class="lead">GNU Backgammon'a karşı küp ve Crawford kuralıyla tam maç. Kararların değerlendirilir; maç bitince hatalarını görür, onlardan sınav çözersin. İnternet gerekmez.</p>
 <div class="card"><div class="grid2 gset">
 <label>Oyun <select id="gl">${[1, 3, 5, 7, 9, 11, 0].map(n => `<option value="${n}" ${s.len === n ? 'selected' : ''}>${ln(n)}</option>`).join('')}</select></label>
 <label>Rakip seviyesi <select id="gv">${LEVELS.map((l, i) => `<option value="${i}" ${s.level === i ? 'selected' : ''}>${l.t}: ${l.s}</option>`).join('')}</select></label>
-<label>Mod <select id="gmo">${MODES.map((t, i) => `<option value="${i}" ${(s.mode || 0) === i ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+<label>Mod <select id="gmo">${MODES.map((t, i) => `<option value="${i}" ${(s.mode || 0) === i ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+<label class="gck">Puan başına süre <select id="gpp">${POINT.map(v => `<option value="${v}" ${s.pp === v ? 'selected' : ''}>${v < 120 ? v + ' saniye' : String(v / 60).replace('.', ',') + ' dakika'}</option>`).join('')}</select></label>
+<label class="gck">Her sırada ek süre <select id="gdl">${WAIT.map(v => `<option value="${v}" ${s.dl === v ? 'selected' : ''}>${v ? v + ' saniye' : 'yok'}</option>`).join('')}</select></label></div>
 <p class="small muted" id="gmi"></p>
 <label class="chk" id="gtl"><input type="checkbox" id="gt" ${s.tutor ? 'checked' : ''}> Hatamı maç sırasında, her kararımdan sonra göster</label>
 <div class="row"><button class="btn pri" id="gs">Oyunu başlat</button></div></div>
-${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><thead><tr><th>Tarih</th><th>Oyun</th><th>Seviye</th><th>Sonuç</th><th>Ortalama kayıp</th><th>Analiz</th></tr></thead><tbody>${h.map(x => `<tr><td>${new Date(x.t).toLocaleDateString('tr-TR')}</td><td>${ln(x.len)}${x.mode ? ' · turnuva' : ''}</td><td>${LEVELS[x.level].t}</td><td><b class="${x.to || x.me < x.op ? 'neg' : x.me > x.op ? 'pos' : ''}">${x.me}–${x.op}${x.to ? ' (süre)' : ''}</b></td><td>${x.n ? mE(x.loss / x.n) + ' mEMG / karar' : '—'}</td><td>${x.n ? `<button class="btn sm" data-h="${x.t}">Aç</button>` : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+<div class="card"><h3>Dışarıdan maç yükle</h3><p>Başka yerde oynadığın maçın .mat dosyasını yükle; kararların burada değerlendirilir, hataların sınava ve günlük çalışmaya girer.</p><div class="row"><button class="btn" id="imb">Dosya seç</button><input type="file" id="imf" aria-label="Maç dosyası" hidden></div><p class="small" id="ims" role="status"></p><div class="row" id="imw"></div></div>
+${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><thead><tr><th>Tarih</th><th>Oyun</th><th>Rakip</th><th>Sonuç</th><th>Ortalama kayıp</th><th>Analiz</th></tr></thead><tbody>${h.map(x => `<tr><td>${new Date(x.t).toLocaleDateString('tr-TR')}</td><td>${ln(x.len)}${x.mode ? ' · turnuva' : ''}</td><td>${x.ext ? esc(x.ext) : LEVELS[x.level].t}</td><td><b class="${x.to || x.me < x.op ? 'neg' : x.me > x.op ? 'pos' : ''}">${x.me}–${x.op}${x.to ? ' (süre)' : ''}</b></td><td>${x.n ? mE(x.loss / x.n) + ' mEMG / karar' : '—'}</td><td>${x.n ? `<button class="btn sm" data-h="${x.t}">Aç</button>` : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
     document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => showMatch(+b.dataset.h));
+    $('#imb').onclick = () => $('#imf').click(); $('#imf').onchange = () => { const f = $('#imf').files[0]; $('#imf').value = ''; importFile(f); };
     const info = () => {
       const t = +$('#gmo').value, n = +$('#gl').value; $('#gtl').hidden = t > 0;
-      $('#gmi').textContent = !t ? 'Pip sayıları görünür, süre sınırı yok.' : `Pip sayıları ve değerlendirme maç bitene kadar gizli. ${n ? `Süren ${n * PER_POINT / 60000} dakika; her sırada ilk ${DELAY / 1000} saniye süreden düşmez. Süre biterse maçı kaybedersin; oyun sayfasından çıkınca saat durur.` : 'Para oyununda saat yoktur.'}${t === 2 ? ' Arada iki tarafın pip sayısı sorulur; o sırada saat durur.' : ''}`;
+      const tot = n * $('#gpp').value, dl = +$('#gdl').value; document.querySelectorAll('.gck').forEach(e => e.hidden = !t || !n);
+      $('#gmi').textContent = !t ? 'Pip sayıları görünür, süre sınırı yok.' : `Pip sayıları ve değerlendirme maç bitene kadar gizli. ${n ? `Toplam süren ${mmss(tot * 1000)}${dl ? `; her sırada ilk ${dl} saniye süreden düşmez` : ''}. Süre biterse maçı kaybedersin; oyun sayfasından çıkınca saat durur.` : 'Para oyununda saat yoktur.'}${t === 2 ? ' Arada iki tarafın pip sayısı sorulur; o sırada saat durur.' : ''}`;
     };
-    $('#gmo').onchange = $('#gl').onchange = info; info();
+    $('#gmo').onchange = $('#gl').onchange = $('#gpp').onchange = $('#gdl').onchange = info; info();
     $('#gs').onclick = () => {
-      P.set = { len: +$('#gl').value, level: +$('#gv').value, tutor: $('#gt').checked, mode: +$('#gmo').value };
-      P.G = { m: K.newMatch(P.set.len), level: P.set.level, mode: P.set.mode, tutor: P.set.tutor && !P.set.mode, clk: P.set.mode && P.set.len ? { left: P.set.len * PER_POINT, d: DELAY } : null, pq: { n: 0, ok: 0 }, wait: 4, n: 0, loss: 0, s: { mn: 0, ml: 0, cn: 0, cl: 0 }, errs: [], games: 0, log: [] };
+      P.set = { len: +$('#gl').value, level: +$('#gv').value, tutor: $('#gt').checked, mode: +$('#gmo').value, pp: +$('#gpp').value, dl: +$('#gdl').value };
+      P.G = { m: K.newMatch(P.set.len), level: P.set.level, mode: P.set.mode, tutor: P.set.tutor && !P.set.mode, clk: P.set.mode && P.set.len ? { left: P.set.len * P.set.pp * 1000, d: P.set.dl * 1000, dl: P.set.dl * 1000 } : null, pq: { n: 0, ok: 0 }, wait: 4, n: 0, loss: 0, s: { mn: 0, ml: 0, cn: 0, cl: 0 }, errs: [], games: 0, log: [], by: {} };
       G = P.G; newGame(); save(); view();
     };
   }
@@ -70,15 +75,17 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   }
   function begin() { G.phase = 'move'; G.b0 = G.b; G.left = K.expand(G.dice); G.undo = []; sel = null; }
   // hata pozisyonundan alıştırma: tek oyun; maç geçmişine ve grafiğe yazılmaz. pr: { o, mine, t: hatanın maçı, level }
+  // pr.t: hatanın maçı; Analiz sayfasından gelen pozisyonda 0
   function practice(pr) {
     const s = K.resume(pr.o, pr.mine === 'Take' || pr.mine === 'Pass');
-    G = P.G = { m: s.m, b: s.b, dice: s.dice, phase: s.phase, level: pr.level, mode: 0, tutor: true, clk: null, n: 0, loss: 0, s: { mn: 0, ml: 0, cn: 0, cl: 0 }, errs: [], games: 1, feed: '', note: 'Alıştırma: hatayı yaptığın an.', pr };
+    G = P.G = { m: s.m, b: s.b, dice: s.dice, phase: s.phase, level: pr.level, mode: 0, tutor: true, clk: null, n: 0, loss: 0, s: { mn: 0, ml: 0, cn: 0, cl: 0 }, errs: [], games: 1, feed: '', note: pr.t ? 'Alıştırma: hatayı yaptığın an.' : 'Alıştırma: Analiz\'de kurduğun pozisyon.', pr };
     if (s.phase === 'move') begin();
-    save(); window.scrollTo(0, 0); view();
+    save(); window.scrollTo(0, 0); if (location.hash === '#oyna') view(); else location.hash = '#oyna';
   }
-  function leave() { const t = G.pr.t; P.G = null; save(); showMatch(t); }
+  const busy = () => !!P.G && !P.G.pr && P.G.phase !== 'over'; // sürmekte olan maç var
+  function leave() { const t = G.pr.t; P.G = null; save(); if (t) showMatch(t); else location.hash = '#analiz'; }
   function practiceEnd() {
-    actions([{ t: 'Baştan dene', pri: 1, f: () => practice(G.pr) }, { t: 'Maç özetine dön', f: leave }], G.note);
+    actions([{ t: 'Baştan dene', pri: 1, f: () => practice(G.pr) }, { t: G.pr.t ? 'Maç özetine dön' : 'Analize dön', f: leave }], G.note);
   }
   function endGame(side, mult, how) {
     if (G.pr) {
@@ -90,13 +97,13 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     G.note = `${side ? 'Oyunu kazandın' : 'Oyunu motor kazandı'}${how || MULT[mult]}: ${pts} puan.${over ? (side ? ' Maç senin!' : ' Maçı motor aldı.') : G.m.crawford ? ' Sıradaki oyun Crawford: küp kullanılmaz.' : ''}`;
     if (over) G.t = finish();
   }
-  const result = () => ({ t: Date.now(), len: G.m.len, level: G.level, me: G.m.score[1], op: G.m.score[0], n: G.n, loss: G.loss, ...(G.s || {}), errs: G.errs.slice(0, TOP), ...(G.log ? { log: G.log } : {}), ...(G.mode ? { mode: G.mode } : {}), ...(G.clk ? { tl: Math.ceil(G.clk.left / 1000) } : {}), ...(G.to ? { to: 1 } : {}), ...(G.pq && G.pq.n ? { pn: G.pq.n, pk: G.pq.ok } : {}) });
+  const result = () => ({ t: Date.now(), len: G.m.len, level: G.level, me: G.m.score[1], op: G.m.score[0], n: G.n, loss: G.loss, ...(G.s || {}), errs: G.errs.slice(0, TOP), ...(G.by ? { by: G.by } : {}), ...(G.log ? { log: G.log } : {}), ...(G.mode ? { mode: G.mode } : {}), ...(G.clk ? { tl: Math.ceil(G.clk.left / 1000) } : {}), ...(G.to ? { to: 1 } : {}), ...(G.pq && G.pq.n ? { pn: G.pq.n, pk: G.pq.ok } : {}) });
   const trim = l => l.map((h, i) => { if (!(h.errs || h.log) || i >= l.length - KEEP) return h; const c = { ...h }; delete c.errs; delete c.log; return c; });
   function finish() { const h = result(); P.hist = trim(P.hist.concat(h)); return h.t; }
 
   /* ---------- maç saati: yalnızca insanın karar anında ve sayfa görünürken işler ---------- */
   let ticking = false, last = 0, saved = 0;
-  const turn = () => { if (G.clk) G.clk.d = DELAY; }; // sıra insana geçince ek süre yenilenir
+  const turn = () => { if (G.clk) G.clk.d = G.clk.dl != null ? G.clk.dl : 12000; }; // sıra insana geçince ek süre yenilenir
   // süre tam bu anda bittiyse false döner: çağıran akış durmalı
   function clock(r, on) { tick(); if (!alive(r)) return false; ticking = on && !!G.clk; last = performance.now(); return true; }
   function tick() {
@@ -239,32 +246,89 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
 
   /* ---------- değerlendirme ---------- */
   const grade = l => l < .005 ? ['good', '✓ En iyi karar'] : l < .02 ? ['good', '✓ Çok yakın'] : l < .05 ? ['bad', 'Küçük hata'] : l < .1 ? ['bad', 'Hata'] : ['bad', 'Büyük hata'];
-  function note(loss, html, err) {
-    const [c, t] = grade(loss); G.n++; G.loss += loss;
-    if (G.s) { const k = err.kind === 'move' ? 'm' : 'c'; G.s[k + 'n']++; G.s[k + 'l'] += loss; }
-    if (G.tutor) G.feed = `<div class="reveal ${c}"><h3>${t}${loss >= .005 ? ` (−${mE(loss)} mEMG)` : ''}</h3>${html}</div>`;
+  // kararı T'nin (süren maç ya da yüklenen maç) toplamlarına ekler; tür: hamlede tema, küpte D/ND/T/P
+  function tally(T, loss, err) {
+    T.n++; T.loss += loss;
+    if (T.s) { const k = err.kind === 'move' ? 'm' : 'c'; T.s[k + 'n']++; T.s[k + 'l'] += loss; }
+    if (T.by) { const k = err.kind === 'move' ? 'h-' + APP.themeOf(err.b) : err.a, x = T.by[k] = T.by[k] || [0, 0, 0]; x[0]++; x[1] += loss; if (loss >= .02) x[2]++; }
     const o = loss >= .02 && APP.toOwn(err);
-    if (o) { G.errs.push({ loss, no: G.games, mine: err.mine, o }); G.errs.sort((a, b) => b.loss - a.loss); G.errs.length = Math.min(G.errs.length, 20); }
+    if (o) { T.errs.push({ loss, no: T.games, mine: err.mine, o }); T.errs.sort((a, b) => b.loss - a.loss); T.errs.length = Math.min(T.errs.length, 20); }
+  }
+  function note(loss, html, err) {
+    const [c, t] = grade(loss); tally(G, loss, err);
+    if (G.tutor) G.feed = `<div class="reveal ${c}"><h3>${t}${loss >= .005 ? ` (−${mE(loss)} mEMG)` : ''}</h3>${html}</div>`;
+  }
+  // b0'dan after'a götüren hamlenin değerlendirmesi; tek seçenek varsa karar sayılmaz (loss yok)
+  function judgeMove(b0, dice, after, inf) {
+    const all = E.moves(b0, dice[0], dice[1], TUTOR, inf, ALL), k = K.key(after), mine = all.find(x => { let y = b0; for (let i = 0; i < 8 && x.mv[i] >= 0; i += 2) y = K.apply(y, x.mv[i], x.mv[i + 1]); return K.key(y) === k; });
+    if (!mine || all.length < 2) return mine ? { mv: mine.mv } : null;
+    const f = x => ({ m: E.notation(b0, x.mv), eq: x.eq, p: x.p, ply: x.ply }), best = f(all[0]), me = f(mine), loss = Math.max(0, best.eq - me.eq);
+    const list = all.slice(0, 5).map(f); if (all.indexOf(mine) > 4) list[4] = me;
+    return { mv: mine.mv, loss, best, me, err: { kind: 'move', b: b0, dice: dice.slice(), list, m: inf, ply: TUTOR, mine: me.m } };
+  }
+  // b, inf: double hakkı olan tarafın gözünden; a: D/ND (kendi double kararı) ya da T/P (rakibin double'ına cevap). Karar sayılmıyorsa null
+  function judgeCube(b, inf, a) {
+    const c = E.cube(b, TUTOR, inf), dbl = Math.min(c.dt, c.dp), opt = Math.max(c.nd, dbl);
+    if (c.cd === 15) return null;
+    const loss = Math.max(0, a === 'D' ? opt - dbl : a === 'ND' ? opt - c.nd : a === 'T' ? c.dt - c.dp : c.dp - c.dt);
+    if (a === 'ND' && loss < .005 && c.nd - dbl > .16) return null; // açık "double yok" kararları sayılmaz
+    const txt = E.CD[c.cd] || '', nm = { D: 'Double', ND: 'No double', T: 'Take', P: 'Pass' }[a];
+    return { loss, c, txt, nm, err: { kind: 'cube', a, b: b.map(x => x.slice()), c, txt, m: inf, ply: TUTOR, mine: nm } };
   }
   function moveFeed() {
-    const inf = K.info(G.m, 1), all = E.moves(G.b0, G.dice[0], G.dice[1], TUTOR, inf, ALL);
-    const k = K.key(G.b), mine = all.find(x => { let y = G.b0; for (let i = 0; i < 8 && x.mv[i] >= 0; i += 2) y = K.apply(y, x.mv[i], x.mv[i + 1]); return K.key(y) === k; });
-    if (mine) rec(MAC.move(1, G.dice, G.b0, mine.mv)); else delete G.log; // eksik kayıtla dosya verilmez
-    if (!mine || all.length < 2) { G.feed = ''; return; } // zorunlu hamle karar sayılmaz
-    const f = x => ({ m: E.notation(G.b0, x.mv), eq: x.eq, p: x.p, ply: x.ply }), best = f(all[0]), me = f(mine), loss = Math.max(0, best.eq - me.eq);
-    const list = all.slice(0, 5).map(f); if (all.indexOf(mine) > 4) list[4] = me;
-    note(loss, `<p>${G.dice.join('-')}: sen <b>${esc(me.m)}</b> (${eqf(me.eq)})${loss >= .0005 ? `, motorun tercihi <b>${esc(best.m)}</b> (${eqf(best.eq)})` : ''}.</p>`,
-      { kind: 'move', b: G.b0, dice: G.dice.slice(), list, m: inf, ply: TUTOR, mine: me.m });
+    const r = judgeMove(G.b0, G.dice, G.b, K.info(G.m, 1));
+    if (r) rec(MAC.move(1, G.dice, G.b0, r.mv)); else delete G.log; // eksik kayıtla dosya verilmez
+    if (!r || r.loss == null) { G.feed = ''; return; }
+    note(r.loss, `<p>${G.dice.join('-')}: sen <b>${esc(r.me.m)}</b> (${eqf(r.me.eq)})${r.loss >= .0005 ? `, motorun tercihi <b>${esc(r.best.m)}</b> (${eqf(r.best.eq)})` : ''}.</p>`, r.err);
   }
-  // b ve side: double hakkı olan taraf; a: D/ND (insanın double kararı) ya da T/P (insanın take kararı)
   function cubeFeed(b, side, a) {
-    const inf = K.info(G.m, side), c = E.cube(b, TUTOR, inf), dbl = Math.min(c.dt, c.dp), opt = Math.max(c.nd, dbl);
-    if (c.cd === 15) return;
-    const loss = Math.max(0, a === 'D' ? opt - dbl : a === 'ND' ? opt - c.nd : a === 'T' ? c.dt - c.dp : c.dp - c.dt);
-    if (a === 'ND' && loss < .005 && c.nd - dbl > .16) return; // açık "double yok" kararları sayılmaz
-    const txt = E.CD[c.cd] || '', nm = { D: 'Double', ND: 'No double', T: 'Take', P: 'Pass' }[a];
-    note(loss, `<p>Küp kararın: <b>${nm}</b>. Motor: <b>${esc(txt)}</b> (No double ${eqf(c.nd)}, Double/Take ${eqf(c.dt)}, Double/Pass ${eqf(c.dp)}).</p>`,
-      { kind: 'cube', b: b.map(x => x.slice()), c, txt, m: inf, ply: TUTOR, mine: nm });
+    const r = judgeCube(b, K.info(G.m, side), a); if (!r) return;
+    note(r.loss, `<p>Küp kararın: <b>${r.nm}</b>. Motor: <b>${esc(r.txt)}</b> (No double ${eqf(r.c.nd)}, Double/Take ${eqf(r.c.dt)}, Double/Pass ${eqf(r.c.dp)}).</p>`, r.err);
+  }
+
+  /* ---------- dışarıdan maç yükleme ---------- */
+  const say = t => { const e = $('#ims'); if (e) e.textContent = t; };
+  async function importFile(f) {
+    $('#imw').innerHTML = ''; if (!f) return;
+    let x; try { if (f.size > 2e6) throw new Error('Dosya çok büyük; bir .mat maç dosyası değil.'); x = MAC.parse(await f.text()); } catch (e) { return say(e instanceof TypeError || !e.message ? 'Dosya okunamadı.' : e.message); }
+    if (!$('#imw')) return;
+    say(`${x.len ? x.len + ' puanlık maç' : 'Para oyunu'}, ${x.log.length} oyun, ${x.final[0]}–${x.final[1]}. Hangi oyuncu sensin?`);
+    $('#imw').innerHTML = [0, 1].map(i => `<button class="btn sm" data-me="${i}">${esc(x.names[i])}</button>`).join('');
+    document.querySelectorAll('[data-me]').forEach(b => b.onclick = () => {
+      const y = MAC.orient(x, +b.dataset.me), k = JSON.stringify(y.log), old = P.hist.find(h => h.log && JSON.stringify(h.log) === k);
+      if (old) return say('Bu maç zaten kayıtlı; listeden Aç ile bakabilirsin.');
+      analyse(y, x.date || Math.min(f.lastModified || Date.now(), Date.now()));
+    });
+  }
+  // yüklenen maçta kullanıcının bütün kararlarını değerlendirir; sayfadan çıkılırsa yarıda bırakır, hiçbir şey kaydedilmez
+  async function analyse(x, t) {
+    const r = ++run, T = { n: 0, loss: 0, s: { mn: 0, ml: 0, cn: 0, cl: 0 }, errs: [], by: {}, games: 0 }, total = x.log.reduce((s, g) => s + g.a.length, 0); let i = 0;
+    $('#main').innerHTML = `<section class="wrap"><h1>Maç değerlendiriliyor</h1><p id="ims" role="status">Motor hazırlanıyor…</p><div class="bar" style="grid-template-columns:1fr"><span class="bt"><i class="hi" id="imp" style="width:0"></i></span></div><div class="row"><button class="btn" id="imx">Vazgeç</button></div></section>`;
+    $('#imx').onclick = view; window.scrollTo(0, 0);
+    try {
+      E = await ANALIZ.engine(); if (!alive(r)) return;
+      const add = z => { if (z && z.loss != null) tally(T, z.loss, z.err); }, m = K.newMatch(x.len);
+      for (const g of x.log) {
+        T.games++; m.score = g.s.slice(); m.cube = 1; m.owner = -1; m.crawford = MAC.crawford(x.len, g.s, m.crawfordDone); if (m.crawford) m.crawfordDone = true;
+        let b = BG.START;
+        for (const a of g.a) {
+          const me = a[0] === '1', k = a.slice(1);
+          if (i++ % 4 === 0) { say(`${T.games}. oyun, ${Math.round(i / total * 100)}% tamam`); $('#imp').style.width = i / total * 100 + '%'; await wait(0); if (!alive(r)) return; }
+          if (k === 'D') { if (me) add(judgeCube(b, K.info(m, 1), 'D')); }
+          else if (k === 'T' || k === 'P') { if (me) add(judgeCube(K.swap(b), K.info(m, 0), k)); if (k === 'T') { m.cube *= 2; m.owner = +a[0]; } }
+          else {
+            if (me && K.canDouble(m, 1)) add(judgeCube(b, K.info(m, 1), 'ND'));
+            const y = MAC.play(me ? b : K.swap(b), k); if (me && k.length > 2) add(judgeMove(b, [+k[0], +k[1]], y, K.info(m, 1)));
+            b = me ? y : K.swap(y);
+          }
+        }
+      }
+    } catch (e) { if (alive(r)) { say('Maç değerlendirilemedi. Hiçbir şey kaydedilmedi.'); $('#imx').textContent = 'Geri dön'; } return; }
+    while (P.hist.some(h => h.t === t)) t++;
+    const h = { t, len: x.len, level: 2, me: x.me, op: x.op, n: T.n, loss: T.loss, ...T.s, errs: T.errs.slice(0, TOP), by: T.by, log: x.log, ext: x.name || 'Rakip' }, old = P.hist;
+    P.hist = trim(old.concat(h));
+    try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { P.hist = old; say('Maç kaydedilemedi: depolama alanı dolu ya da kapalı.'); $('#imx').textContent = 'Geri dön'; return; }
+    showMatch(t);
   }
 
   /* ---------- çizim ---------- */
@@ -314,8 +378,8 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
 
   /* ---------- maç özeti ---------- */
   function report(host, h) {
-    const l = h.errs || [], tile = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`, avg = (n, x) => n ? mE(x / n) : '—';
-    host.innerHTML = `<h2>Maç özeti</h2>${h.n ? `<div class="stats big">${tile(`${h.me}–${h.op}`, h.to ? 'süre bitti, maç motorun' : 'sen – motor')}${tile(avg(h.n, h.loss), `mEMG / karar (${h.n} karar)`)}${h.mn != null ? tile(avg(h.mn, h.ml), `hamle (${h.mn})`) + tile(avg(h.cn, h.cl), `küp (${h.cn})`) : ''}${h.tl != null && !h.to ? tile(mmss(h.tl * 1000), 'kalan süre') : ''}${h.pn ? tile(`${h.pk}/${h.pn}`, 'pip sayımı') : ''}</div>
+    const l = h.errs || [], tile = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`, rival = h.ext ? 'rakip' : 'motor', avg = (n, x) => n ? mE(x / n) : '—';
+    host.innerHTML = `<h2>Maç özeti</h2>${h.n ? `<div class="stats big">${tile(`${h.me}–${h.op}`, h.to ? 'süre bitti, maç motorun' : 'sen – ' + rival)}${tile(avg(h.n, h.loss), `mEMG / karar (${h.n} karar)`)}${h.mn != null ? tile(avg(h.mn, h.ml), `hamle (${h.mn})`) + tile(avg(h.cn, h.cl), `küp (${h.cn})`) : ''}${h.tl != null && !h.to ? tile(mmss(h.tl * 1000), 'kalan süre') : ''}${h.pn ? tile(`${h.pk}/${h.pn}`, 'pip sayımı') : ''}</div>
 <p class="muted small">Karar başına ortalama kayıp; küçük olan iyidir. Zorunlu hamleler ve açık "double yok" kararları sayılmaz. Değerlendirme ${TUTOR}-ply.</p>` : '<p>Bu maçta değerlendirilen karar yok.</p>'}
 ${l.length ? `<div class="row"><button class="btn pri" id="gz">Hatalarımdan sınav (${l.length} soru)</button><span class="small muted" id="gzt" role="status"></span></div><p class="small muted">Sorular Kendi pozisyonlarım'a eklenir, cevapların Gelişim sayfasına işlenir.</p><h3>En büyük hataların</h3>${errList(l)}` : h.n ? '<p>Bu maç için saklanan hata yok (yalnızca 20 mEMG ve üstü saklanır).</p>' : ''}
 ${h.log ? '<h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün hamlelerini .mat dosyası olarak al; GNU Backgammon\'da Dosya > Aç ile açıp daha derin analiz yapabilirsin.</p><div class="row"><button class="btn" id="gmat">Maç dosyasını al</button><span class="small muted" id="gmatt" role="status"></span></div>' : ''}`;
@@ -326,7 +390,7 @@ ${h.log ? '<h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün ha
   function showMatch(t) {
     const h = P.hist.find(x => x.t === t); if (!h) return view();
     run++; window.scrollTo(0, 0);
-    $('#main').innerHTML = `<section class="wrap"><p class="crumb"><button class="link" id="gbk">← Oyna</button></p><h1>${new Date(h.t).toLocaleDateString('tr-TR')} · ${h.len ? h.len + ' puanlık maç' : 'Para oyunu'}</h1><p class="muted">Rakip seviyesi: ${LEVELS[h.level].t}${h.mode ? ' · Turnuva modu' : ''}</p><div id="ge"></div></section>`;
+    $('#main').innerHTML = `<section class="wrap"><p class="crumb"><button class="link" id="gbk">← Oyna</button></p><h1>${new Date(h.t).toLocaleDateString('tr-TR')} · ${h.len ? h.len + ' puanlık maç' : 'Para oyunu'}</h1><p class="muted">${h.ext ? 'Rakip: ' + esc(h.ext) + ' · dosyadan yüklendi' : 'Rakip seviyesi: ' + LEVELS[h.level].t}${h.mode ? ' · Turnuva modu' : ''}</p><div id="ge"></div></section>`;
     $('#gbk').onclick = view; report($('#ge'), h);
   }
   function inspect(e, from) {
@@ -354,5 +418,5 @@ ${h.log ? '<h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün ha
   // yedek için maç sonuçları; kaydedilemezse hata verir ve eski liste kalır
   const history = () => P.hist;
   function setHistory(h) { h = trim(h); localStorage.setItem(KEY, JSON.stringify(Object.assign({}, P, { hist: h }))); P.hist = h; }
-  return { view, history, setHistory };
+  return { view, history, setHistory, practice, busy };
 })();

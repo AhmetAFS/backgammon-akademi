@@ -8,7 +8,7 @@ const YEDEK = (() => {
   const arr = x => Array.isArray(x) ? x : [];
   const time = x => num(x, 1, 9e15);
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-  const ID = /^(cm|cx|r|h|o|t|p|u)\d{1,6}$/;
+  const ID = /^(cm|cx|r|h|o|t|p|u|a)\d{1,6}$/;
 
   function pack(d, when) { return JSON.stringify({ app: APPID, v: VER, t: when, att: d.att, box: d.box, done: d.done, own: d.own, hist: d.hist }); }
 
@@ -51,6 +51,8 @@ const YEDEK = (() => {
     const errs = arr(h.errs).slice(0, 10).map(obj).map(e => { const o = ownClean(e.o, k); return o && num(e.loss, 0, 20) && int(e.no, 1, 1e4) && typeof e.mine === 'string' && (MV.test(e.mine) || ['Double', 'No double', 'Take', 'Pass'].includes(e.mine)) ? { loss: e.loss, no: e.no, mine: e.mine, o } : null; }).filter(Boolean);
     if (errs.length) r.errs = errs;
     const log = h.log && MAC.clean(h.log); if (log) r.log = log;
+    const by = {}; Object.entries(obj(h.by)).forEach(([x, v]) => { if ((['D', 'ND', 'T', 'P'].includes(x) || (x.startsWith('h-') && has(k.themes, x.slice(2)))) && Array.isArray(v) && v.length === 3 && int(v[0], 1, 1e6) && num(v[1], 0, 1e6) && int(v[2], 0, v[0])) by[x] = v.slice(); });
+    if (Object.keys(by).length) r.by = by; if (typeof h.ext === 'string' && h.ext) r.ext = h.ext.slice(0, 40);
     return r;
   }
   // text -> temiz veri; yedek dosyası değilse null. k = { areas, themes, acts, lessons }

@@ -15,7 +15,7 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const THEME = { race: 'Yarış', bearoff_contact: 'Kontaklı toplama', blitz: 'Blitz', prime: 'Prime', holding: 'Holding', backgame: 'Back game', middle: 'Orta oyun', opening: 'Erken oyun' };
 const AREAS = {
   pip: ['Pip sayma', 'pip'], yaris: ['Yarış küpü', 'yaris'], kupD: ['Double kararı (para)', 'kup'], kupT: ['Take kararı (para)', 'kup'],
-  macD: ['Double kararı (maç)', 'mac'], macT: ['Take kararı (maç)', 'mac'], acilis: ['Açılış hamleleri', 'acilis'], kuram: ['Kuram ve kurallar', 'kural']
+  macD: ['Double kararı (maç)', 'mac'], macT: ['Take kararı (maç)', 'mac'], acilis: ['Açılış hamleleri', 'acilis'], cevap: ['Açılış cevapları', 'acilis'], kuram: ['Kuram ve kurallar', 'kural']
 };
 Object.keys(THEME).forEach(k => AREAS['h-' + k] = ['Hamle: ' + THEME[k], 'strateji']);
 const ACT = { ND: 'No double', D: 'Double', TG: 'Too good' };
@@ -62,6 +62,8 @@ function allItems() {
   D.race.forEach((x, i) => L.push({ id: 'r' + i, k: 'cube', race: true, x, areas: ['yaris', 'yaris'] }));
   D.chequer.forEach((x, i) => L.push({ id: 'h' + i, k: 'move', x, areas: ['h-' + x.theme] }));
   D.opening.forEach((x, i) => L.push({ id: 'o' + i, k: 'open', x, areas: ['acilis'] }));
+  // açılış cevapları: 15 açılış x 21 atış, numara sırası sabit kalmalı (cevap kaydı buna bağlı)
+  (window.BG_REPLY || []).forEach((o, k) => o.q.forEach((q, i) => { const b = [o.b, BG.START[1]]; L.push({ id: 'a' + (k * 21 + i), k: 'reply', areas: ['cevap'], x: { op: o, b, dice: q.d, h: q.h, theme: 'opening', pip: [BG.pip(b[1]), BG.pip(b[0])], ply: 3 } }); }));
   THEORY.forEach((x, i) => L.push({ id: 't' + i, k: 'theory', x, areas: ['kuram'] }));
   D.pipPos.forEach((x, i) => L.push({ id: 'p' + i, k: 'pip', x, areas: ['pip'] }));
   OWN.forEach((o, i) => L.push(ownItem(o, i)));
@@ -93,6 +95,7 @@ function ownItem(o, i) {
 // aynı pozisyon, zar, skor ve küp = aynı soru
 const recSig = q => JSON.stringify([q.k, q.x.b, q.x.dice || 0, q.x.score ? [q.x.score.me, q.x.score.opp, q.x.score.len, !!q.x.score.craw] : 0, q.x.cube ? [q.x.cube.v, q.x.cube.owner] : 0]);
 window.APP = {
+  themeOf,
   // analiz/oyun sonucunu soru kaydına çevirir; skor ve küp konumu yalnızca varsayılandan farklıysa yazılır
   toOwn(r) {
     if (!r || (r.kind === 'cube' && r.c.cd === 15)) return null;
@@ -149,6 +152,7 @@ const QUIZ = {
   pip: { t: 'Pip sayma sınavı', s: 'Süreli. İki tarafın pip sayısını gir.', run: () => pick(x => x.k === 'pip', 8) },
   hamle: { t: 'Hamle sınavı', s: '98 pozisyon, temaya göre seçilebilir. Adaylar motorun ilk beş hamlesidir.', run: (th) => pick(x => x.k === 'move' && (!th || x.x.theme === th), 10) },
   acilis: { t: 'Açılış sınavı', s: '15 açılış atışı.', run: () => pick(x => x.k === 'open', 15) },
+  cevap: { t: 'Açılış cevapları', s: 'Rakip açılışını oynadı, sen zar attın: 15 açılış × 21 atış, 315 pozisyon.', run: (o) => pick(x => x.k === 'reply' && (!o || x.x.op.d.join('') === o), 15) },
   kuram: { t: 'Kuram sınavı', s: 'Kurallar, take point matematiği, yarış formülleri ve maç kuralları.', run: () => pick(x => x.k === 'theory', 12) },
   kendi: { t: 'Kendi pozisyonlarım', s: 'Analiz ekranında kaydettiğin pozisyonlar (fotoğraftan ya da elle).', run: () => pick(x => x.own, 20) }
 };
@@ -161,7 +165,7 @@ function route() {
   if (!D) return;
   if (h.startsWith('ders-')) return lesson(h.slice(5));
   if (h === 'sinavlar') return quizzes();
-  if (h.startsWith('sinav-')) { const r = h.slice(6), hm = r.startsWith('hamle-'), k = hm ? 'hamle' : r, th = hm ? r.slice(6) : null, q = QUIZ[k]; if (q) return startQuiz(q.t + (th ? ': ' + (THEME[th] || th) : ''), q.run(th)); }
+  if (h.startsWith('sinav-')) { const r = h.slice(6), hm = /^(hamle|cevap)-(\w+)$/.exec(r), k = hm ? hm[1] : r, th = hm ? hm[2] : null, q = QUIZ[k]; if (q) return startQuiz(q.t + (th ? ': ' + (THEME[th] || th.split('').join('-')) : ''), q.run(th), k === 'cevap' && th ? '#ders-acilis' : null); }
   if (h === 'calis' && Q) return step();
   if (h === 'gelisim') return progress();
   if (h === 'kaynak') return sources();
@@ -234,7 +238,7 @@ function lesson(id) {
   if (l.terms) body += `<div class="terms">${TERMS.map((t, k) => `<article class="term"><h3>${esc(t.t)}</h3><p>${esc(t.d)}</p>${t.b ? BG.render(t.b, Object.assign({ label: t.t, lite: true }, t.o || {})) : ''}${t.cube ? `<div class="cubestage" id="cs${k}"></div><button class="btn sm" data-cube="cs${k}">Küpü çevir</button>` : ''}</article>`).join('')}</div>`;
   if (l.plans) body += l.plans.map(p => `<article class="plan"><h3>${esc(p.h)}</h3><div class="plan-in">${BG.render(p.b, Object.assign({ label: p.h, lite: true }, p.o || {}))}<div>${p.x}</div></div></article>`).join('') + l.concepts +
     `<h3>Temaya göre motor pozisyonları</h3><div class="row wrapr">${Object.keys(THEME).map(t => `<a class="btn sm" href="#sinav-hamle-${t}">${THEME[t]} (${D.chequer.filter(c => c.theme === t).length})</a>`).join('')}</div>`;
-  if (l.opening) body = BG.render(BG.START, { label: 'Başlangıç pozisyonu', lab: [{ p: 24, t: 'Arka taşlar' }, { p: 13, t: 'Midpoint' }] }) + body + openingTable();
+  if (l.opening) body = BG.render(BG.START, { label: 'Başlangıç pozisyonu', lab: [{ p: 24, t: 'Arka taşlar' }, { p: 13, t: 'Midpoint' }] }) + body + openingTable() + replyPart();
   if (l.cube) body += `<h3>Canlı örnek: gammonlu take point hesabı</h3>${cubeExample()}`;
   if (l.race) body += raceCalc();
   if (l.match) body += metTables();
@@ -242,11 +246,25 @@ function lesson(id) {
 <div class="row end"><button class="btn pri" id="ldone">${S.done[l.id] ? 'Tamamlandı ✓' : 'Dersi tamamladım'}</button>${quizFor(l.id)}${nx ? `<a class="btn" href="#ders-${nx.id}">Sonraki: ${esc(nx.t)}</a>` : ''}</div></section>`;
   $('#ldone').onclick = () => { S.done[l.id] = 1; save(); $('#ldone').textContent = 'Tamamlandı ✓'; };
   document.querySelectorAll('[data-cube]').forEach(b => { let v = 1; b.onclick = () => { v = v * 2 > 32 ? 2 : v * 2; BG.turnCube(document.getElementById(b.dataset.cube), v); }; BG.turnCube(document.getElementById(b.dataset.cube), 64); });
-  if (l.race) bindRace();
+  if (l.race) bindRace(); if (l.opening) bindReply();
 }
 function quizFor(id) { const m = { terim: 'kuram', kural: 'kuram', acilis: 'acilis', strateji: 'hamle', pip: 'pip', kup: 'kup-para', yaris: 'yaris', mac: 'kup-mac', calisma: 'tani' }[id]; return m ? `<a class="btn" href="#sinav-${m}">Sınava geç</a>` : ''; }
 function openingTable() {
   return `<div class="scroll"><table><thead><tr><th class="name">Atış</th><th>1. hamle</th><th>2. hamle (fark)</th><th>3. hamle (fark)</th></tr></thead><tbody>${D.opening.map(o => { const b = o.h[0].eq; return `<tr><td class="name"><b>${o.d[0]}${o.d[1]}</b></td>${o.h.slice(0, 3).map((h, i) => `<td>${esc(h.m)}${i ? ` <small class="${b - h.eq < .02 ? 'pos' : 'neg'}">(−${(b - h.eq).toFixed(3).replace('.', ',')})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div><p class="muted small">Yeşil: en iyi hamleye 0,02'den yakın, pratikte eşdeğer. GNU Backgammon 3-ply (standart hamle filtresiyle: açık farkla geride kalan adaylar daha sığ derinlikte değerlendirilir), küp ortada, para oyunu; rollout değildir.</p>`;
+}
+/* rakibin açılışına cevaplar */
+const RD = () => window.BG_REPLY || [];
+function replyPart() {
+  return RD().length ? `<h3>Rakibin açılışına cevap</h3><p>Rakip açılışını motorun ilk tercihiyle oynadı, sıra sende. Açılışı seç; 21 atışın her biri için en iyi cevabı gör. <b>Önce kırmaya bak</b>, ama her kırma doğru değil: kırmanın ilk beş aday arasında olduğu 147 durumun 82'sinde en iyi hamle o. Kırma yoksa hane yapmayı ve arka taşları harekete geçirmeyi düşün.</p>
+<div class="row"><label>Rakibin açılışı <select id="rps">${RD().map((o, i) => `<option value="${i}">${o.d.join('-')}: ${esc(o.m)}</option>`).join('')}</select></label><a class="btn sm" id="rpq">Bu açılışa cevap sınavı</a></div><div id="rpt"></div>` : '';
+}
+function bindReply() {
+  const s = $('#rps'); if (!s) return;
+  const show = () => {
+    const o = RD()[+s.value]; $('#rpq').href = '#sinav-cevap-' + o.d.join('');
+    $('#rpt').innerHTML = `${BG.render([o.b, BG.START[1]], { label: `Rakip ${o.d.join('-')} oynadıktan sonra`, lite: true })}<div class="scroll"><table><thead><tr><th class="name">Atışın</th><th>En iyi cevap</th><th>2. hamle (fark)</th></tr></thead><tbody>${o.q.map(q => { const d = q.h[1] ? q.h[0].eq - q.h[1].eq : 0; return `<tr><td class="name"><b>${q.d.join('')}</b></td><td>${esc(q.h[0].m)}</td><td>${q.h[1] ? `${esc(q.h[1].m)} <small class="${d < .02 ? 'pos' : 'neg'}">(−${d.toFixed(3).replace('.', ',')})</small>` : '—'}</td></tr>`; }).join('')}</tbody></table></div><p class="muted small">Yeşil: farkı 0,02'den küçük, pratikte eşdeğer. GNU Backgammon, küp ortada, para oyunu; yakın hamleler 3-ply, açık farkla belli olanlar daha sığ hesaplandı.</p>`;
+  };
+  s.onchange = show; show();
 }
 function cubeExample() {
   const x = D.cubeMoney.filter(c => c.act === 'D' && c.p[3] > 0.12)[0] || D.cubeMoney[0];
@@ -328,7 +346,7 @@ ${S.att.length ? '' : '<a class="btn pri" href="#sinav-tani">Başlangıç değer
 <div class="bars">${Object.entries(AREAS).filter(([a]) => st[a].n).map(([a, [n]]) => { const s = st[a]; return `<div class="bar"><span class="bl">${esc(n)}</span><span class="bt"><i style="width:${(s.acc * 100).toFixed(0)}%" class="${s.acc < .6 ? 'lo' : s.acc < .8 ? 'mid' : 'hi'}"></i></span><span class="bv">${pct(s.acc)} · ${s.n}${a !== 'pip' && a !== 'kuram' ? ' · ' + mE(s.avg) + ' mEMG' : ''}</span></div>`; }).join('')}</div>
 ${w.length ? `<h2>Öncelikli gelişim alanları</h2><div class="cards">${w.slice(0, 4).map(([a, s]) => `<div class="card"><h3>${esc(AREAS[a][0])}</h3><p>Son 10 cevapta doğruluk ${pct(s.last)}.</p><div class="row"><button class="btn sm pri" data-rev="${a}">Tekrar seti</button><a class="btn sm" href="#ders-${AREAS[a][1]}">Dersi aç</a></div></div>`).join('')}</div>` : (S.att.length ? '<p class="muted">Gelişim alanı çıkarmak için bir alanda en az 3 cevap gerekir.</p>' : '')}
 ${S.att.length ? `<div class="row"><button class="btn pri" data-rev="mix">Karışık tekrar seti (yanlışlar önce)</button></div>` : ''}
-${GELISIM.html(OYUN.history())}
+${GELISIM.html(OYUN.history())}${GELISIM.report(OYUN.history(), AREAS)}
 ${wrong.length ? `<h2>Hata kaydı</h2><ul class="errs">${wrong.map(r => `<li><span>${esc(AREAS[r.a]?.[0] || r.a)}</span><span>${r.l ? mE(r.l) + ' mEMG' : ''}</span><button class="btn sm" data-one="${r.id}">Yeniden çöz</button></li>`).join('')}</ul>` : ''}
 ${S.att.length ? '<p class="small"><button class="btn sm ghost" id="reset">Kayıtları sıfırla</button></p>' : ''}
 <div class="card"><h2 style="margin-top:0">Yedek ve taşıma</h2><p>Cevapların, biten derslerin, kendi soruların ve maç sonuçların bu cihazda saklanır. Başka cihaza taşımak için burada yedek al, dosyayı o cihaza gönder ve orada yükle. Yükleme mevcut kayıtları silmez, birleştirir. Yarım kalan maç yedeğe girmez.</p>
@@ -346,7 +364,7 @@ function bindRev() {
     startQuiz('Tekrar seti: ' + (a === 'mix' ? 'karışık' : AREAS[a][0]), ids, '#gelisim');
   });
 }
-const FILES = ['index.html', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
+const FILES = ['index.html', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
 async function bindDownload() {
   const b = $('#dl'); if (!b) return;
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { }
@@ -381,7 +399,7 @@ function shell(item, inner) {
 function step() {
   if (Q.i >= Q.ids.length) return finish();
   const it = BYID[Q.ids[Q.i]]; if (!it) { Q.i++; return step(); }
-  ({ cube: cubeQ, move: moveQ, open: moveQ, theory: theoryQ, pip: pipQ })[it.k](it);
+  ({ cube: cubeQ, move: moveQ, open: moveQ, reply: moveQ, theory: theoryQ, pip: pipQ })[it.k](it);
 }
 function next(ok, loss, area, it, extra) { Q.res.push({ ok, loss, area, id: it.id, extra }); }
 function nextBtn() { return `<div class="row end"><button class="btn pri" id="nx">${Q.i + 1 < Q.ids.length ? 'Sonraki' : 'Sonucu gör'}</button></div>`; }
@@ -442,20 +460,20 @@ function revealCube(it, a1, take) {
   bindNext();
 }
 function moveQ(it) {
-  const x = it.x, open = it.k === 'open', dice = open ? x.d : x.dice, b = open ? BG.START : x.b;
+  const x = it.x, open = it.k === 'open', near = open || it.k === 'reply', dice = open ? x.d : x.dice, b = open ? BG.START : x.b;
   const cand = (open ? x.h.slice(0, 4) : x.h).map((h, i) => ({ ...h, i }));
   const opts = shuffle(cand), look = it.own ? { cube: cubeLook(x) } : {};
-  main().innerHTML = shell(it, `<p class="ctx">${open ? 'Açılış · ' : ''}Atışın: <b>${dice[0]}-${dice[1]}</b>${open ? '' : ' · tema: ' + (THEME[x.theme] || x.theme) + ` · pip: sen ${x.pip[0]}, rakip ${x.pip[1]}`}${it.own ? '<br>' + scoreLine(x) : ''}</p>
+  main().innerHTML = shell(it, `<p class="ctx">${open ? 'Açılış · ' : x.op ? `Rakip ${x.op.d.join('-')} ile açtı: <b>${esc(x.op.m)}</b><br>` : ''}Atışın: <b>${dice[0]}-${dice[1]}</b>${open ? '' : ' · tema: ' + (THEME[x.theme] || x.theme) + ` · pip: sen ${x.pip[0]}, rakip ${x.pip[1]}`}${it.own ? '<br>' + scoreLine(x) : ''}</p>
 <div class="qboard"><div id="bd">${BG.render(b, { label: 'Hamle pozisyonu', ...look })}</div><div class="dice onb" id="qd"></div></div>
 <div class="ask"><p>En iyi hamleyi seç:</p><div class="opts col">${opts.map(o => `<button class="opt" data-m="${o.i}">${esc(o.m)}</button>`).join('')}</div></div><div id="rev"></div>`);
   BG.roll($('#qd'), dice);
   document.querySelectorAll('[data-m]').forEach(bt => bt.onclick = async () => {
     document.querySelectorAll('[data-m]').forEach(z => z.disabled = true);
-    const c = cand[+bt.dataset.m], best = cand[0], loss = best.eq - c.eq, ok = loss < (open ? 0.02 : 0.005);
+    const c = cand[+bt.dataset.m], best = cand[0], loss = Math.max(0, best.eq - c.eq), ok = loss < (near ? 0.02 : 0.005);
     bt.classList.add('sel'); document.querySelector(`[data-m="0"]`).classList.add('right');
     const area = it.areas[0]; record(it.id, area, ok, loss); bump(it.id, ok); next(ok, loss, area, it);
     $('#rev').innerHTML = `<div class="reveal ${ok ? 'good' : 'bad'}"><h3>${ok ? '✓ Doğru' : '✗ En iyi hamle: ' + esc(best.m)}</h3>
-<p>${loss > 0.0001 ? `Seçtiğin hamle ${mE(loss)} mEMG kaybettiriyor.` : 'Motorun birinci tercihi.'}${open && ok && loss > 0.0001 ? ' Fark 0,02\'nin altında: pratikte eşdeğer.' : ''}</p>
+<p>${loss > 0.0001 ? `Seçtiğin hamle ${mE(loss)} mEMG kaybettiriyor.` : 'Motorun birinci tercihi.'}${near && ok && loss > 0.0001 ? ' Fark 0,02\'nin altında: pratikte eşdeğer.' : ''}</p>
 <div class="scroll"><table><thead><tr><th class="name">Hamle</th><th>Equity</th><th>Fark</th><th>Kazanma</th><th>Gammon</th></tr></thead><tbody>${cand.map(h => `<tr class="${h === c ? 'me' : ''}"><td class="name">${esc(h.m)}</td><td>${eqf(h.eq)}</td><td>${h.eq - best.eq ? eqf(h.eq - best.eq) : '0'}</td><td>${pct(h.p[0])}</td><td>${pct(h.p[1])}</td></tr>`).join('')}</tbody></table></div>
 <div class="row"><button class="btn sm" id="pb">En iyi hamleyi oynat</button>${c !== best ? '<button class="btn sm ghost" id="pc">Benim hamlemi oynat</button>' : ''}</div>
 <p class="small muted">GNU Backgammon ${x.ply != null ? x.ply : 3}-ply, cubeful; motorun standart hamle filtresiyle açıkça zayıf adaylar daha sığ derinlikte kalır. Seçenekler motorun ilk adaylarıdır.</p></div>${nextBtn()}`;

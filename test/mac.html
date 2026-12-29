@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr"><meta charset="utf-8"><title>Maç dosyası testi</title>
+<body><h1>Maç dosyası testi</h1><pre id="out">Çalışıyor…</pre>
+<script src="../board.js"></script><script src="../engine.js"></script><script src="../oyun-kural.js"></script><script src="../mac.js"></script>
+<script>
+try {
+  const out = []; let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n + ' ' + x); }, K = KURAL, J = JSON.stringify, R = n => Math.floor(Math.random() * n);
+  // rastgele maç: kayıt ile birlikte, aynı hamlelerin birleştirilmiş yazımını da üretir (24/18*(2), 13/off gibi)
+  function random(len, games) {
+    const m = K.newMatch(len), log = [], alt = []; let moves = 0;
+    for (; ;) {
+      const g = { s: m.score.slice(), a: [] }, h = []; let b = [BG.START[1], BG.START[1]], s = R(2), first = true, w = 0, side = 0;
+      while (!w) {
+        const me = [b[1 - s], b[s]];
+        if (!first && K.canDouble(m, s) && R(12) === 0) { g.a.push(s + 'D'); h.push(null); if (R(3)) { g.a.push(1 - s + 'T'); h.push(null); m.cube *= 2; m.owner = 1 - s; } else { g.a.push(1 - s + 'P'); h.push(null); w = 1; side = s; break; } }
+        let d; do d = [K.die(), K.die()]; while (first && d[0] === d[1]); first = false;
+        let x = me, left = K.expand(d); const mv = []; for (let n; (n = K.next(x, left)).length;) { const t = n[R(n.length)]; mv.push(t.f, t.t); x = K.apply(x, t.f, t.t); left = K.without(left, t.d); }
+        while (mv.length < 8) mv.push(-1); g.a.push(MAC.move(s, d, me, mv)); h.push(BGEngine.notation(me, mv)); moves++;
+        b[s] = x[1]; b[1 - s] = x[0]; if ((w = K.won(x))) side = s; s = 1 - s;
+      }
+      log.push(g); alt.push(h); const over = K.settle(m, side, w); if (over || (!len && log.length >= games)) return { h: { t: Date.UTC(2027, 0, 5, 9), len, me: m.score[1], op: m.score[0], log }, alt, moves };
+    }
+  }
+  let n = 0, same = 0, comp = 0, scores = 0, play = 0, first = ''; const N = 60;
+  for (let i = 0; i < N; i++) {
+    const { h, alt, moves } = random([1, 3, 5, 7, 0][i % 5], 3); n += moves;
+    const x = MAC.parse(MAC.format(h)); if (J(x.log) === J(h.log)) same++; if (J(x.final) === J([h.op, h.me]) && x.len === h.len) scores++;
+    if (J(MAC.orient(x, 1).log) === J(h.log) && MAC.orient(x, 0).me === h.op && J(MAC.orient({ ...x, ...MAC.orient(x, 0), final: [h.me, h.op] }, 0).log) === J(h.log)) play++;
+    // başka programların yazımı: birleştirilmiş adımlar
+    const t = MAC.format({ ...h, log: h.log }).split('\r\n'); let g = -1, k = 0; const lines = t.map(l => { if (/^ Game/.test(l)) { g++; k = 0; return l; } if (!/^ *\d+\)/.test(l)) return l; const cells = []; const L = l.slice(5, 43), Rr = l.slice(43); [L, Rr].forEach(c => { if (!c.trim()) return cells.push(''); const q = alt[g][k++]; cells.push(q == null ? c.trim() : c.trim().slice(0, 3) + ' ' + q); }); return l.slice(0, 5) + cells[0].padEnd(38) + cells[1]; }).join('\n');
+    try { const y = MAC.parse(lines); const f = l => J(l.map(z => { let b = [BG.START[1], BG.START[1]]; z.a.forEach(a => { if (a.length < 3) return; const s = +a[0], r = MAC.play([b[1 - s], b[s]], a.slice(1)); b[s] = r[1]; b[1 - s] = r[0]; }); return b; })); if (f(y.log) === f(h.log) && J(y.final) === J(x.final)) comp++; else first = first || 'farklı sonuç'; } catch (e) { first = first || e.message; }
+  }
+  ok('yaz ve geri oku: kayıt aynı', same === N, `${N} maç, ${n} atış`); ok('skorlar aynı', scores === N); ok('taraf değiştirme', play === N); ok('birleştirilmiş yazım aynı oyunları verir', comp === N, first);
+
+  const H = ' 3 point match\n\n Game 1\n Ali : 0                      Veli Can : 0\n', err = t => { try { MAC.parse(t); return ''; } catch (e) { return e.message; } };
+  const x = MAC.parse('; [EventDate "2026.11.03"]\n' + H + '  1) 31: 8/5 6/5                 64: 24/14\n  2)  Doubles => 2                Drops\n      Wins 1 point\n\n Game 2\n Ali : 1                      Veli Can : 0\n  1)                             52: 13/8 24/22\n  2) 66: 24/18(2) 13/7(2)        11: Cannot Move\n'.replace('11: Cannot Move', '43: ????'));
+  ok('adlar, tarih, skor', J(x.names) === '["Ali","Veli Can"]' && new Date(x.date).getMonth() === 10 && J(x.final) === '[1,0]' && x.log.length === 2);
+  ok('zar atıp teslim olan oyun orada biter', x.log[1].a.length === 2 && x.log[1].a[1] === '066 24/18 24/18 13/7 13/7');
+  ok('teslimde yazılan puan', J(MAC.parse(H + '  1) 31: 8/5 6/5                 64: 24/14\n                                  Wins 2 points\n').final) === '[0,2]');
+  ok('kural dışı hamle reddedilir', err(H + '  1) 31: 8/3 6/5\n').includes('kurallara uymuyor')); ok('aynı oyuncu iki kez oynayamaz', err(H + '  1) 31: 8/5 6/5\n  2) 31: 8/5 6/5\n') !== '');
+  ok('cevapsız take reddedilir', err(H + '  1) Takes\n') !== ''); ok('başka dosyalar reddedilir', err('merhaba').includes('değil') && err('') !== '' && err('{"app":1}') !== '' && err(' 3 point match\n Game 1\nxx\n').includes('oyuncu satırı'));
+  ok('nackgammon reddedilir', err('; [Variation "NackGammon"]\n' + H).includes('standart')); ok('BOM ve Windows satır sonu', MAC.parse('\uFEFF' + (H + '  1) 31: 8/5 6/5\n').replace(/\n/g, '\r\n')).log.length === 1);
+  ok('Crawford yalnızca bir kez', MAC.crawford(5, [4, 1], false) && !MAC.crawford(5, [4, 2], true) && !MAC.crawford(5, [4, 4], false) && !MAC.crawford(0, [4, 1], false));
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+} catch (e) { document.getElementById('out').textContent = 'HATA ' + e.stack; }
+</script></body></html>

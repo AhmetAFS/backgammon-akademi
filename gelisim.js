@@ -44,6 +44,30 @@ ${say ? `<div class="stats">${say}</div>` : `<p class="small muted">Dönem karş
 ${old ? `<p class="small muted">Eski sürümde oynanan ${old} maç, hamle ve küp ayrımı saklanmadığı için grafikte yok.</p>` : ''}${l.length > SHOW ? `<p class="small muted">Son ${SHOW} maç gösteriliyor.</p>` : ''}`;
   }
 
+  /* ---------- hata türü raporu ---------- */
+  const NEED = 3, LAST = 30, CUBE = { ND: ['Küp: double etmeden atma', 'kupD'], D: ['Küp: double etme', 'kupD'], T: ['Küp: take', 'kupT'], P: ['Küp: pass', 'kupT'] };
+  // son LAST maçın tür toplamları, kaybı büyük olan önce: [[tür, karar, kayıp, hata]]
+  function totals(hist) {
+    const t = {}; hist.filter(h => h.by).sort((a, b) => a.t - b.t).slice(-LAST).forEach(h => Object.entries(h.by).forEach(([k, v]) => { const x = t[k] = t[k] || [0, 0, 0]; v.forEach((y, i) => x[i] += y); }));
+    return Object.entries(t).map(([k, v]) => [k, ...v]).sort((a, b) => b[2] - a[2]);
+  }
+  // küpte tek yöne yatkınlık: en az 4 hatanın üçte ikisi aynı yönde ve kaybı da büyükse
+  function tilt(tot) {
+    const g = k => tot.find(x => x[0] === k) || [k, 0, 0, 0], one = (a, b, ta, tb) => { const x = g(a), y = g(b), n = x[3] + y[3]; return n < 4 ? '' : x[3] * 3 >= n * 2 && x[2] > y[2] ? ta : y[3] * 3 >= n * 2 && y[2] > x[2] ? tb : ''; };
+    return [one('ND', 'D', 'Double\'da geç kalıyorsun: kaçırdığın double\'lar, erken double\'larından belirgin biçimde fazla.', 'Double\'da acele ediyorsun: erken double\'ların, kaçırdıklarından belirgin biçimde fazla.'),
+      one('P', 'T', 'Çok pass diyorsun: take etmen gereken küpleri bırakıyorsun.', 'Çok take diyorsun: bırakman gereken küpleri alıyorsun.')].filter(Boolean);
+  }
+  function report(hist, areas) {
+    const n = hist.filter(h => h.by).length; if (!hist.length) return '';
+    if (n < NEED) return `<h2>Maçlarda nerede kaybediyorsun?</h2><p class="muted">Bu rapor, yeni sürümde biten ya da yüklediğin ${NEED} maçtan sonra açılır (şu an ${n}).</p>`;
+    const tot = totals(hist), sum = tot.reduce((s, x) => s + x[2], 0); if (!sum) return '';
+    const name = k => CUBE[k] ? CUBE[k][0] : areas[k] ? areas[k][0] : k, top = tot[0], tips = tilt(tot), pc = x => '%' + Math.round(x * 100);
+    return `<h2>Maçlarda nerede kaybediyorsun?</h2><p>Son ${Math.min(n, LAST)} maçta toplam kaybının ${pc(top[2] / sum)} kadarı <b>${name(top[0])}</b> kararlarından geldi (${top[1]} karar, ${top[3]} hata).</p>${tips.map(t => `<p><b>${t}</b></p>`).join('')}
+<div class="bars">${tot.filter(x => x[2] > 0).map(([k, c, l]) => `<div class="bar"><span class="bl">${name(k)}</span><span class="bt"><i class="gshare" style="width:${(l / tot[0][2] * 100).toFixed(0)}%"></i></span><span class="bv">${pc(l / sum)} · ${c} karar · ${mE(l / c)} mEMG</span></div>`).join('')}</div>
+<p class="small muted">Yüzde: toplam kayıptaki payı. mEMG: o türde karar başına kayıp. Az kararlı türlerde sayı kolay oynar.</p>
+<div class="row wrapr">${[...new Map(tot.slice(0, 3).filter(x => x[3]).map(([k]) => [CUBE[k] ? CUBE[k][1] : k, CUBE[k] ? (CUBE[k][1] === 'kupD' ? 'Double kararları' : 'Take kararları') : name(k)])).entries()].filter(([a]) => areas[a]).map(([a, t]) => `<button class="btn sm" data-rev="${a}">Çalış: ${t}</button>`).join('')}</div>`;
+  }
+
   let ro = null;
   function mount(hist) {
     if (ro) { ro.disconnect(); ro = null; }
@@ -88,5 +112,5 @@ ${old ? `<p class="small muted">Eski sürümde oynanan ${old} maç, hamle ve kü
     };
     draw(); ro = new ResizeObserver(() => { if (el.clientWidth !== w) draw(); }); ro.observe(el);
   }
-  return { usable, series, change, verdict, axis, html, mount };
+  return { usable, series, change, verdict, axis, html, mount, totals, tilt, report };
 })();

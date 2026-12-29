@@ -106,7 +106,7 @@ ${st.len ? `<label>Benim puanım <input id="ms" type="number" min="0" max="${st.
 <label>Derinlik <select id="ply">${[[0, '0-ply (hızlı)'], [1, '1-ply'], [2, '2-ply (önerilen)'], [3, '3-ply (yavaş)']].map(([v, t]) => `<option value="${v}" ${st.ply === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
 </div>
 <div class="row"><label>GNU Position ID <input id="pid" value="${toID(st.b)}" spellcheck="false" style="width:13em"></label><button class="btn sm ghost" id="pidb">Uygula</button></div></div>
-<div class="row"><button class="btn pri" id="go" ${errs ? 'disabled' : ''}>${st.dice[0] && st.dice[1] ? 'En iyi hamleleri bul' : 'Küp kararını analiz et'}</button></div>
+<div class="row"><button class="btn pri" id="go" ${errs ? 'disabled' : ''}>${st.dice[0] && st.dice[1] ? 'En iyi hamleleri bul' : 'Küp kararını analiz et'}</button><button class="btn" id="play" ${errs ? 'disabled' : ''}>Buradan oyna</button><span class="small muted" id="plays" role="status"></span></div>
 <div id="res"></div></section>`;
     bind();
   }
@@ -135,6 +135,13 @@ ${st.len ? `<label>Benim puanım <input id="ms" type="number" min="0" max="${st.
     num('#cv', 'cube'); num('#co', 'owner'); num('#ln', 'len'); num('#ms', 'myScore'); num('#os', 'oppScore'); num('#ply', 'ply');
     const cr = $('#cr'); if (cr) cr.onchange = () => { st.crawford = cr.checked; keep(); };
     $('#go').onclick = analyse;
+    $('#play').onclick = () => {
+      if (OYUN.busy()) { $('#plays').textContent = 'Oyna sayfasında süren bir maçın var; önce onu bitir ya da bırak.'; return; }
+      const m = match(), d = st.dice[0] && st.dice[1], x = { b: st.b.map(a => a.slice()) }; if (d) x.dice = st.dice.slice();
+      if (m.cube !== 1 || m.owner !== -1) x.cube = { v: m.cube, owner: m.owner };
+      if (m.len) { const me = m.len - m.myScore, opp = m.len - m.oppScore; x.score = { me, opp, len: m.len, post: !m.crawford && (me === 1 || opp === 1) }; if (m.crawford) x.score.craw = true; }
+      OYUN.practice({ o: { k: d ? 'move' : 'cube', x }, mine: '', t: 0, level: 2 });
+    };
     const ph = $('#ph');
     ph.onchange = async () => {
       const f = ph.files[0]; if (!f) return;

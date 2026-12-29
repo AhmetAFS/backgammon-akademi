@@ -18,6 +18,12 @@ try {
   ok('küçük fark benzer sayılır', G.verdict(.079, .081) === 'benzer' && G.verdict(0, 0) === 'benzer' && G.verdict(.05, .1).includes('iyi') && G.verdict(.1, .05).includes('kötü'));
   ok('eksen 0\'dan başlar ve en büyük değeri kapsar', [0, 3, 10, 47, 99, 100, 226, 455, 1200].every(x => { const a = G.axis(x); return a[0] === 0 && a[a.length - 1] >= x && a.length >= 3 && a.length <= 5; }));
   ok('maç yoksa bölüm yok, bir maçta açıklama var', G.html([]) === '' && G.html([m(1, 5, .1)]).includes('bir maç daha') && !G.html([m(1, 5, .1)]).includes('gch'));
+  const b = (t, by) => ({ ...m(t, 5, .1), by }), A = { 'h-race': ['Yarış', ''], 'h-prime': ['Prime', ''], kupD: ['', ''], kupT: ['', ''] };
+  const three = [b(1, { 'h-race': [2, .1, 1], ND: [3, .4, 3] }), b(2, { ND: [2, .2, 1], D: [1, .05, 1] }), b(3, { 'h-prime': [4, .3, 2], 'h-race': [1, .1, 1] })], tot = G.totals(three);
+  ok('tür toplamları kayba göre sıralı', JSON.stringify(tot.map(x => [x[0], x[1], +x[2].toFixed(3), x[3]])) === '[["ND",5,0.6,4],["h-prime",4,0.3,2],["h-race",3,0.2,2],["D",1,0.05,1]]');
+  ok('yatkınlık: double\'da geç kalma', G.tilt(tot).length === 1 && G.tilt(tot)[0].includes('geç'));
+  ok('yatkınlık: çok take, az hatada sessiz', G.tilt([['T', 9, .5, 5], ['P', 3, .1, 1]])[0].includes('Çok take') && !G.tilt([['T', 3, .5, 3]]).length && !G.tilt([['T', 9, .5, 3], ['P', 3, .4, 3]]).length);
+  ok('rapor 3 maçtan önce açılmaz', G.report(three.slice(0, 2), A).includes('3 maçtan sonra') && G.report(three, A).includes('Küp: double etmeden') && G.report(three, A).includes('data-rev="kupD"') && G.report([], A) === '');
   const before = JSON.stringify(seq); G.html(seq); ok('kayıtlar değişmez', JSON.stringify(seq) === before);
   document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
 } catch (e) { document.getElementById('out').textContent = 'HATA ' + e.stack; }
