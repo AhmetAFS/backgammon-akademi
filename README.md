@@ -17,6 +17,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 | `app.js` | Sayfalar, sınavlar, gelişim kaydı |
 | `oyun-kural.js` | Tavla kuralları ve maç durumu (arayüzden bağımsız) |
 | `oyun.js` | Motora karşı oyun ekranı |
+| `yedek.js` | Gelişim yedeği: dosya denetimi ve birleştirme |
 | `analiz.js` | Pozisyon analizi ve motorun yüklenmesi |
 | `board.js` | Tahta, zar ve küp çizimi |
 | `engine.js`, `engine-bin.js` | GNU Backgammon motoru (WebAssembly) ve JS sarmalayıcısı |
@@ -26,7 +27,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 
 ## Test
 
-Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır.
+Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi sınar.
 
 ## Lisans
 

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="tr"><meta charset="utf-8"><title>Yedek testi</title>
+<body><h1>Yedek testi</h1><pre id="out">Çalışıyor…</pre>
+<script src="../yedek.js"></script>
+<script>
+try {
+  const out = []; let bad = 0; const ok = (n, v) => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n); }, J = JSON.stringify;
+  const K = { areas: { kupD: 1, 'h-race': 1, pip: 1 }, themes: { race: 1 }, acts: { D: 1, ND: 1, TG: 1 }, lessons: ['kup', 'pip'] };
+  const b = n => { const s = () => new Array(25).fill(0), a = s(), c = s(); a[0] = 2; c[n] = 3; return [a, c]; }, p = [.5, .1, 0, .1, 0];
+  const mv = (t, n) => ({ k: 'move', t, x: { b: b(n), dice: [3, 1], h: [{ m: '8/5* 6/5', eq: .1, p }], theme: 'race', pip: [3 * (n + 1), 2], ply: 2 } });
+  const cu = t => ({ k: 'cube', t, x: { b: b(4), nd: .4, dt: .6, dp: 1, txt: 'Double, take', act: 'D', take: true, theme: 'race', kind: 'match', score: { me: 3, opp: 2, len: 5, post: false }, p, pip: [15, 2], ply: 2 } });
+  const at = (id, t, o = 1, a = 'h-race') => ({ id, a, ok: o, l: 0, t }), hi = t => ({ t, len: 5, level: 2, me: 5, op: 3, n: 40, loss: 1.2 });
+  const A = { att: [at('cm1', 10, 0, 'kupD'), at('u0', 20)], box: { cm1: 0, u0: 1 }, done: { kup: 1 }, own: [mv(1, 5)], hist: [hi(100)] };
+  const B = { att: [at('cm1', 30, 1, 'kupD'), at('u0', 40, 0), at('u1', 50)], box: { cm1: 1, u0: 0, u1: 3 }, done: { pip: 1 }, own: [cu(2), mv(1, 5)], hist: [hi(100), hi(200)] };
+  const C = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v); // alan sırasından bağımsız
+  const rt = d => YEDEK.parse(YEDEK.pack(d, 1), K);
+  ok('yaz ve geri oku: kayıp yok', C(rt(A)) === C(A) && C(rt(B)) === C(B));
+  const m = YEDEK.merge(A, rt(B)), d = m.data;
+  ok('kendi sorular: ortak olan bir kez, sıra korunuyor', d.own.length === 2 && d.own[0].k === 'move' && d.own[1].k === 'cube');
+  ok('cevaplar doğru soruya bağlı', d.att.find(r => r.t === 40).id === 'u1' && d.att.find(r => r.t === 50).id === 'u0');
+  ok('tekrar kutusu: son çözen geçerli', d.box.cm1 === 1 && d.box.u0 === 3 && d.box.u1 === 0);
+  ok('eklenen sayıları', J(m.added) === J({ att: 3, own: 1, hist: 1, done: 1 }));
+  ok('cevaplar zaman sırasında', d.att.every((r, i, l) => !i || l[i - 1].t <= r.t));
+  const m2 = YEDEK.merge(d, rt(B)); ok('aynı yedek ikinci kez: değişiklik yok', J(m2.data) === J(d) && Object.values(m2.added).every(x => !x));
+  const back = YEDEK.merge(B, rt(d)).data; ok('iki yönde aynı içerik', back.att.length === d.att.length && back.own.length === 2 && back.hist.length === 2);
+  ok('boş cihaza yükleme', J(YEDEK.merge({ att: [], box: {}, done: {}, own: [], hist: [] }, rt(B)).data.box) === J(B.box));
+  ok('girdi değişmiyor', A.att.length === 2 && A.own.length === 1 && A.hist.length === 1);
+  ok('yabancı dosyalar reddediliyor', [ '', '{', '[]', 'null', '{"a":1}', '{"app":"baska","v":1}'].every(t => YEDEK.parse(t, K) === null));
+  ok('daha yeni sürüm ayırt ediliyor', YEDEK.parse('{"app":"bg-akademi","v":2}', K).newer === true);
+  const x = '<img src=x onerror=alert(1)>', e1 = mv(3, 6), e2 = cu(4), e3 = cu(5), e4 = mv(6, 7); e1.x.h[0].m = x; e2.x.txt = x; e3.x.score.me = x; e4.x.theme = x;
+  const w = YEDEK.parse(J({ app: 'bg-akademi', v: 1, att: [at(x, 1), at('cm1', 1, 1, x), at('cm1', x), at('u0', 5), at('u4', 6), at('cm1', 7, 1, '__proto__')], box: { [x]: 1, cm1: 9, u4: 2 }, done: { [x]: 1, kup: 1 }, own: [e1, e2, e3, e4, mv(7, 8), null, { k: 'move', t: 1, x: { b: [[99], []] } }], hist: [{ ...hi(1), me: x }, null, hi(2)] }), K);
+  ok('zararlı ya da bozuk alanlar atılıyor', !J(w).includes('<img') && w.own.length === 1 && w.att.length === 1 && w.att[0].id === 'u0' && w.att[0].t === 6 && J(w.box) === '{"u0":2}' && J(w.done) === '{"kup":1}' && w.hist.length === 1);
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+} catch (e) { document.getElementById('out').textContent = 'HATA ' + e.stack; }
+</script></body></html>

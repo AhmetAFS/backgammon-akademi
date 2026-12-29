@@ -241,5 +241,8 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     a.querySelectorAll('[data-act]').forEach((b, i) => b.onclick = () => { a.querySelectorAll('button').forEach(z => z.disabled = true); list[i].f(); });
     const p = a.querySelector('.pri'); if (p && !onBoard) p.focus({ preventScroll: true });
   }
-  return { view };
+  // yedek için maç sonuçları; kaydedilemezse hata verir ve eski liste kalır
+  const history = () => P.hist;
+  function setHistory(h) { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, P, { hist: h }))); P.hist = h; }
+  return { view, history, setHistory };
 })();

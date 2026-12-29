@@ -243,7 +243,36 @@ function quizzes() {
   main().innerHTML = `<section class="wrap"><h1>Sınavlar</h1><p class="lead">Her cevap kaydedilir; yanlışlar tekrar setine girer.</p><div class="cards">${Object.entries(QUIZ).map(([k, q]) => `<div class="card"><h3>${esc(q.t)}</h3><p>${esc(q.s)}</p><a class="btn sm pri" href="#sinav-${k}">Başla</a></div>`).join('')}</div>
 <h2>Hamle sınavı: temaya göre</h2><div class="row wrapr">${Object.keys(THEME).map(t => `<a class="btn sm" href="#sinav-hamle-${t}">${THEME[t]}</a>`).join('')}</div></section>`;
 }
-function progress() {
+/* ---------- yedek ---------- */
+const localData = () => ({ att: S.att, box: S.box, done: S.done, own: OWN, hist: OYUN.history() });
+function bindBackup() {
+  const say = t => { $('#bkm').textContent = t; };
+  $('#bks').onclick = async () => {
+    const d = new Date(), p = n => String(n).padStart(2, '0'), name = `bg-akademi-yedek-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+    const file = new File([YEDEK.pack(localData(), Date.now())], name, { type: 'application/json' });
+    // telefonda paylaşım menüsü (Dosyalar, AirDrop, e-posta); desteklenmiyorsa indirme
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return say('Yedek paylaşıldı: ' + name); } catch (e) { if (e && e.name === 'AbortError') return say('Yedek alınmadı.'); }
+    }
+    const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    say('Yedek indirildi: ' + name);
+  };
+  $('#bkl').onclick = () => $('#bkf').click();
+  $('#bkf').onchange = async () => {
+    const f = $('#bkf').files[0]; if (!f) return;
+    $('#bkf').value = '';
+    let d = null; try { d = f.size > 2e7 ? null : YEDEK.parse(await f.text(), { areas: AREAS, themes: THEME, acts: ACT, lessons: LESSONS.map(l => l.id) }); } catch (e) { }
+    if (!d) return say('Bu dosya bir akademi yedeği değil ya da bozuk. Kayıtların değişmedi.');
+    if (d.newer) return say('Bu yedek uygulamanın daha yeni bir sürümünden. Önce uygulamayı kapatıp açarak güncelle.');
+    const { data, added } = YEDEK.merge(localData(), d), old = [KEY, OWNKEY].map(k => [k, localStorage.getItem(k)]), s = { att: data.att, box: data.box, done: data.done };
+    try { localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(OWNKEY, JSON.stringify(data.own)); OYUN.setHistory(data.hist); }
+    catch (e) { old.forEach(([k, v]) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (x) { } }); return say('Yedek kaydedilemedi: tarayıcının depolama alanı dolu ya da kapalı. Kayıtların değişmedi.'); }
+    S = s; OWN = data.own; ITEMS = allItems(); BYID = {}; ITEMS.forEach(x => BYID[x.id] = x);
+    const l = [[added.att, 'cevap'], [added.done, 'ders'], [added.own, 'soru'], [added.hist, 'maç']].filter(x => x[0]).map(x => x.join(' '));
+    if (location.hash === '#gelisim') progress(l.length ? 'Yedek yüklendi. Eklenen: ' + l.join(', ') + '.' : 'Yedekteki kayıtların hepsi bu cihazda zaten var.');
+  };
+}
+function progress(msg) {
   const st = areaStats(), w = weakAreas();
   const wrong = S.att.filter(a => !a.ok).slice(-30).reverse();
   main().innerHTML = `<section class="wrap"><h1>Gelişim</h1>
@@ -253,8 +282,10 @@ ${S.att.length ? '' : '<a class="btn pri" href="#sinav-tani">Başlangıç değer
 ${w.length ? `<h2>Öncelikli gelişim alanları</h2><div class="cards">${w.slice(0, 4).map(([a, s]) => `<div class="card"><h3>${esc(AREAS[a][0])}</h3><p>Son 10 cevapta doğruluk ${pct(s.last)}.</p><div class="row"><button class="btn sm pri" data-rev="${a}">Tekrar seti</button><a class="btn sm" href="#ders-${AREAS[a][1]}">Dersi aç</a></div></div>`).join('')}</div>` : (S.att.length ? '<p class="muted">Gelişim alanı çıkarmak için bir alanda en az 3 cevap gerekir.</p>' : '')}
 ${S.att.length ? `<div class="row"><button class="btn pri" data-rev="mix">Karışık tekrar seti (yanlışlar önce)</button></div>` : ''}
 ${wrong.length ? `<h2>Hata kaydı</h2><ul class="errs">${wrong.map(r => `<li><span>${esc(AREAS[r.a]?.[0] || r.a)}</span><span>${r.l ? mE(r.l) + ' mEMG' : ''}</span><button class="btn sm" data-one="${r.id}">Yeniden çöz</button></li>`).join('')}</ul>` : ''}
-${S.att.length ? '<p class="small"><button class="btn sm ghost" id="reset">Kayıtları sıfırla</button></p>' : ''}</section>`;
-  bindRev();
+${S.att.length ? '<p class="small"><button class="btn sm ghost" id="reset">Kayıtları sıfırla</button></p>' : ''}
+<div class="card"><h2 style="margin-top:0">Yedek ve taşıma</h2><p>Cevapların, biten derslerin, kendi soruların ve maç sonuçların bu cihazda saklanır. Başka cihaza taşımak için burada yedek al, dosyayı o cihaza gönder ve orada yükle. Yükleme mevcut kayıtları silmez, birleştirir. Yarım kalan maç yedeğe girmez.</p>
+<div class="row"><button class="btn pri" id="bks">Yedek al</button><button class="btn" id="bkl">Yedek yükle</button><input type="file" id="bkf" accept=".json,application/json" aria-label="Yedek dosyası" hidden></div><p class="small" id="bkm" role="status">${esc(msg || '')}</p></div></section>`;
+  bindRev(); bindBackup();
   document.querySelectorAll('[data-one]').forEach(b => b.onclick = () => startQuiz('Yeniden çöz', [b.dataset.one], '#gelisim'));
   const r = $('#reset'); if (r) r.onclick = () => { r.outerHTML = '<span>Emin misin? <button class="btn sm" id="r2">Evet, sıfırla</button></span>'; $('#r2').onclick = () => { S = { att: [], box: {}, done: {} }; save(); progress(); }; };
 }
@@ -267,7 +298,7 @@ function bindRev() {
     startQuiz('Tekrar seti: ' + (a === 'mix' ? 'karışık' : AREAS[a][0]), ids, '#gelisim');
   });
 }
-const FILES = ['index.html', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
+const FILES = ['index.html', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
 async function bindDownload() {
   const b = $('#dl'); if (!b) return;
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { }
