@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="tr"><meta charset="utf-8"><title>Hata nedeni testi</title>
+<body><h1>Hata nedeni testi</h1><pre id="out">Çalışıyor…</pre>
+<script src="../board.js"></script><script src="../engine.js"></script><script src="../engine-bin.js"></script><script src="../oyun-kural.js"></script><script src="../neden.js"></script>
+<script>
+(async () => {
+  const out = []; let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n + ' ' + x); }, K = KURAL, H = NEDEN.hits, P = BG.P;
+  // tek taş, tek blot: bilinen atış sayıları (engelsiz)
+  const shot = d => H(P({ 24: 1 }, { [24 - d]: 1, 1: 0 }));
+  const known = { 1: 11, 2: 12, 3: 14, 4: 15, 5: 15, 6: 17, 7: 6, 8: 6, 9: 5, 10: 3, 11: 2, 12: 3, 15: 1, 16: 1, 18: 1, 20: 1 };
+  Object.entries(known).forEach(([d, n]) => ok(`${d} uzaklıktaki blot`, shot(+d) === n, `${shot(+d)} (beklenen ${n})`));
+  ok('blot yoksa 0', H(P({ 24: 1 }, { 20: 2 })) === 0); ok('temas yoksa 0', H(P({ 5: 1 }, { 20: 1 })) === 0);
+  ok('bardan girerken', H(P({}, { 22: 1, 19: 2, 20: 2, 21: 2, 23: 2, 24: 2 }, 1)) === 11);
+  // rastgele pozisyonlarda motorun hamle üreticisiyle karşılaştır
+  const u = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), E = BGEngine; await E.init(u(BG_BIN.wasm), u(BG_BIN.wd), u(BG_BIN.os), BG_BIN.met);
+  let b = BG.START, diff = 0, n = 0; const R = n => Math.floor(Math.random() * n);
+  for (let i = 0; i < 160; i++) {
+    let s = 0; for (let x = 1; x <= 6; x++) for (let y = 1; y <= x; y++) if (E.moves(b, x, y, 0, null, 4000).some(q => /\*/.test(E.notation(b, q.mv)))) s += x === y ? 1 : 2;
+    n++; if (s !== H(b)) diff++;
+    const f = [...K.finals(b, [K.die(), K.die()]).values()], z = f[R(f.length)]; b = K.won(z) ? BG.START : K.swap(z);
+  }
+  ok('vuran atış sayısı motorla aynı', diff === 0, `${n} pozisyon, ${diff} fark`);
+  const p = [.5, .1, 0, .1, 0], t = NEDEN.move(BG.START, { m: '24/23 13/10', p: [.47, .1, 0, .15, 0] }, { m: '8/5 6/5', p }).join(' ');
+  ok('hane, atış ve olasılık farkı', t.includes('5 numaralı hane') && t.includes('%50,0 yerine %47,0') && t.includes('%10,0 yerine %15,0') && !t.includes('Gammon kazanma'), t);
+  ok('aynı hamlede fark yok', NEDEN.move(BG.START, { m: '8/5 6/5', p }, { m: '8/5 6/5', p }).length === 0);
+  const t0 = performance.now(), m0 = NEDEN.market(E, BG.START, { len: 0, cube: 1, owner: -1 }), ms = performance.now() - t0; ok('açılışta market kaybı küçük', m0 >= 0 && m0 < .05, `${m0.toFixed(4)}, ${ms.toFixed(0)} ms`);
+  const race = P({ 6: 4, 5: 4, 4: 4, 3: 2, 2: 1 }, { 19: 4, 20: 4, 21: 4, 22: 2, 18: 1 }), m1 = NEDEN.market(E, race, { len: 5, myScore: 1, oppScore: 2, crawford: false, cube: 1, owner: -1 }); ok('yakın yarışta market kaybı daha büyük', m1 > m0 && m1 < .9, m1.toFixed(3));
+  const q = { p: [.84, .3, 0, .02, 0], nd: 1.056, dt: 1.2, dp: 1 }; ok('too good açıklaması', NEDEN.cube(q, 'Double', '%25', null).join(' ').includes('gammon için') && !NEDEN.cube({ ...q, nd: .9 }, 'No double', '', null).join(' ').includes('gammon için') && NEDEN.cube(q, 'Take', '%25', null).length === 1);
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+})().catch(e => { document.getElementById('out').textContent = 'HATA ' + e.stack; });
+</script></body></html>

@@ -279,11 +279,98 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     const r = judgeMove(G.b0, G.dice, G.b, K.info(G.m, 1));
     if (r) rec(MAC.move(1, G.dice, G.b0, r.mv)); else delete G.log; // eksik kayıtla dosya verilmez
     if (!r || r.loss == null) { G.feed = ''; return; }
-    note(r.loss, `<p>${G.dice.join('-')}: sen <b>${esc(r.me.m)}</b> (${eqf(r.me.eq)})${r.loss >= .0005 ? `, motorun tercihi <b>${esc(r.best.m)}</b> (${eqf(r.best.eq)})` : ''}.</p>`, r.err);
+    note(r.loss, `<p>${G.dice.join('-')}: sen <b>${esc(r.me.m)}</b> (${eqf(r.me.eq)})${r.loss >= .0005 ? `, motorun tercihi <b>${esc(r.best.m)}</b> (${eqf(r.best.eq)})` : ''}.</p>${G.tutor && r.loss >= .02 ? NEDEN.html(NEDEN.move(G.b0, r.me, r.best)) : ''}`, r.err);
   }
   function cubeFeed(b, side, a) {
     const r = judgeCube(b, K.info(G.m, side), a); if (!r) return;
     note(r.loss, `<p>Küp kararın: <b>${r.nm}</b>. Motor: <b>${esc(r.txt)}</b> (No double ${eqf(r.c.nd)}, Double/Take ${eqf(r.c.dt)}, Double/Pass ${eqf(r.c.dp)}).</p>`, r.err);
+  }
+
+  // maç kaydını adım adım yürütür: { no: oyun, me, k: atış ve hamle ya da D/T/P, b, m: o andaki maç durumu, last: oyunun son adımı }
+  function* walk(x) {
+    const m = K.newMatch(x.len); let no = 0;
+    for (const g of x.log) {
+      no++; m.score = g.s.slice(); m.cube = 1; m.owner = -1; m.crawford = MAC.crawford(x.len, g.s, m.crawfordDone); if (m.crawford) m.crawfordDone = true;
+      let b = BG.START;
+      for (let i = 0; i < g.a.length; i++) {
+        const me = g.a[i][0] === '1', k = g.a[i].slice(1);
+        yield { no, me, k, b, m: { ...m, score: m.score.slice() }, last: i === g.a.length - 1 };
+        if (k === 'T') { m.cube *= 2; m.owner = me ? 1 : 0; }
+        else if (k.length > 1) { const y = MAC.play(me ? b : K.swap(b), k); b = me ? y : K.swap(y); }
+      }
+    }
+  }
+  // kullanıcının o adımdaki kararları (hamleden önce verilmeyen double da bir karardır)
+  function judge(q) {
+    if (!q.me) return [];
+    const { b, k, m } = q, i1 = K.info(m, 1);
+    const l = k === 'D' ? [judgeCube(b, i1, 'D')] : k === 'T' || k === 'P' ? [judgeCube(K.swap(b), K.info(m, 0), k)]
+      : [K.canDouble(m, 1) ? judgeCube(b, i1, 'ND') : null, k.length > 2 ? judgeMove(b, [+k[0], +k[1]], MAC.play(b, k), i1) : null];
+    return l.filter(z => z && z.loss != null);
+  }
+  // hatanın ölçülebilen farkları; küpte market hesabı bir an sürer
+  function why(o, mine) {
+    const x = o.x; if (o.k === 'move') { const me = x.h.find(h => h.m === mine); return me ? NEDEN.html(NEDEN.move(x.b, me, x.h[0])) : ''; }
+    const s = x.score, c = x.cube || { v: 1, owner: -1 }; let mk = null;
+    if (E && (mine === 'Double' || mine === 'No double') && x.dt <= x.dp) mk = NEDEN.market(E, x.b, s ? { len: s.len, myScore: s.len - s.me, oppScore: s.len - s.opp, crawford: !!s.craw, cube: c.v, owner: c.owner } : { len: 0, cube: c.v, owner: c.owner });
+    return NEDEN.html(NEDEN.cube(x, mine, APP.takeText(x), mk));
+  }
+
+  /* ---------- maçı izleme ---------- */
+  async function replay(h) {
+    const r = ++run, S = [...walk(h)], done = []; let i = -1, tok = 0; const rival = h.ext || 'Motor';
+    window.scrollTo(0, 0);
+    $('#main').innerHTML = `<section class="wrap play"><p class="crumb"><button class="link" id="rb">← Maç özeti</button></p><h1 class="sr">Maçı izle</h1><div class="gbar" id="gi"></div>
+<div class="qboard"><div id="gb"></div><div class="dice" id="gd"></div></div>
+<div class="gact"><p id="gm" role="status" aria-live="polite">Motor hazırlanıyor…</p><div class="row wrapr"><button class="btn" id="rp">‹ Geri</button><button class="btn pri" id="rn">İleri ›</button><button class="btn" id="re">Sonraki hatam</button><label>Oyun <select id="rg">${h.log.map((g, k) => `<option value="${k + 1}">${k + 1}. oyun (${g.s[1]}–${g.s[0]})</option>`).join('')}</select></label></div></div>
+<div id="gf"></div><p class="small muted">Klavyede sol ve sağ ok tuşları da çalışır. Değerlendirme ${TUTOR}-ply.</p></section>`;
+    $('#rb').onclick = () => showMatch(h.t);
+    try { E = await ANALIZ.engine(); } catch (e) { if (alive(r)) $('#gm').textContent = 'Motor yüklenemedi. Sayfayı yenileyip tekrar dene.'; return; }
+    if (!alive(r)) return;
+    const get = n => done[n] || (done[n] = judge(S[n])), NM = { D: 'double dedi', T: 'take dedi', P: 'pass dedi' };
+    const feed = z => {
+      const mv = z.err.kind === 'move', [c, t] = grade(z.loss);
+      return `<div class="reveal ${c}"><h3>${t}${z.loss >= .005 ? ` (−${mE(z.loss)} mEMG)` : ''}</h3>${mv ? `<p>Sen <b>${esc(z.me.m)}</b> (${eqf(z.me.eq)})${z.loss >= .0005 ? `, motorun tercihi <b>${esc(z.best.m)}</b> (${eqf(z.best.eq)})` : ''}.</p>` : `<p>Küp kararın: <b>${z.nm}</b>. Motor: <b>${esc(z.txt)}</b> (No double ${eqf(z.c.nd)}, Double/Take ${eqf(z.c.dt)}, Double/Pass ${eqf(z.c.dp)}).</p>`}${z.why || ''}</div>`;
+    };
+    async function show(n, anim) {
+      const q = S[n], w = ++tok, on = () => alive(r) && w === tok, m = q.m, who = q.me ? 'Sen' : rival, mv = q.k.length > 1, txt = q.k.slice(3); i = n;
+      const o = { label: 'Maç tahtası', side: q.me ? 1 : 0, cube: { v: m.cube === 1 && m.owner === -1 ? 64 : m.cube, pos: m.owner === 1 ? 'me' : m.owner === 0 ? 'opp' : 'mid' } };
+      $('#gi').innerHTML = `<div><b>Sen ${m.score[1]}</b><span>${BG.pip(q.b[1])} pip</span></div><div class="mid"><span>${q.no}. oyun${m.crawford ? ' · <b>Crawford</b>' : ''}</span><span>${n + 1} / ${S.length}</span></div><div class="r"><b>${esc(rival)} ${m.score[0]}</b><span>${BG.pip(q.b[0])} pip</span></div>`;
+      const old = $('#gb'), host = old.cloneNode(false); old.replaceWith(host); // yarım kalan canlandırma eski düğümde biter
+      host.innerHTML = BG.render(q.b, o);
+      const d = $('#gd'); d.className = 'dice ' + (q.me ? 'onb' : 'onl'); d.innerHTML = ''; if (mv) BG.roll(d, [+q.k[0], +q.k[1]]);
+      const g = h.log[q.no], e = q.last ? ` Oyun bitti: ${g ? `${g.s[1]}–${g.s[0]}` : `${h.me}–${h.op}`}.` : '';
+      $('#gm').textContent = (mv ? `${who} ${q.k[0]}-${q.k[1]}: ${txt || 'oynayamadı'}.` : `${who} ${NM[q.k]}.`) + e;
+      $('#rg').value = q.no; $('#rp').disabled = !n; $('#rn').disabled = n === S.length - 1; $('#gf').innerHTML = '';
+      if (mv && txt && anim) BG.animate(host, q.b, txt, o); else if (mv && txt) host.innerHTML = BG.render(after(q), o);
+      if (!q.me) return;
+      await wait(anim ? 60 : 0); if (!on()) return;
+      const l = get(n); if (!l.length) { $('#gf').innerHTML = `<p class="muted">${mv ? 'Tek seçenek ya da açık karar; değerlendirilmedi.' : 'Bu küp kararı değerlendirilmedi.'}</p>`; return; }
+      const bad = l.filter(z => z.loss >= .02).sort((x, y) => y.loss - x.loss)[0], put = () => {
+        $('#gf').innerHTML = l.map(feed).join('') + (bad ? `<div class="row">${bad.err.kind === 'move' ? '<button class="btn sm" id="rm">Motorun hamlesini oynat</button>' : ''}<button class="btn sm" id="rq">Buradan oyna</button><button class="btn sm ghost" id="rs">Soru olarak kaydet</button><span class="small muted" id="rt" role="status"></span></div>` : '');
+        if (!bad) return; const rec = APP.toOwn(bad.err);
+        if ($('#rm')) $('#rm').onclick = () => { const x = $('#gb'), y = x.cloneNode(false); x.replaceWith(y); BG.animate(y, q.b, bad.best.m, o); };
+        $('#rq').onclick = () => { if (busy()) $('#rt').textContent = 'Süren bir maçın var; önce onu bitir ya da bırak.'; else practice({ o: rec, mine: bad.err.mine, t: h.t, level: Math.max(2, h.level) }); };
+        $('#rs').onclick = () => { const ok = APP.addRec(rec); $('#rt').textContent = ok ? 'Kaydedildi: Sınavlar > Kendi pozisyonlarım.' : 'Kaydedilemedi.'; };
+      };
+      put();
+      for (const z of l) if (z.loss >= .02 && z.why == null) { await wait(20); if (!on()) return; z.why = why(APP.toOwn(z.err), z.err.mine); put(); }
+    }
+    const after = q => { const y = MAC.play(q.me ? q.b : K.swap(q.b), q.k); return q.me ? y : K.swap(y); };
+    const go2 = d => { const n = i + d; if (n >= 0 && n < S.length) show(n, d > 0); };
+    $('#rn').onclick = () => go2(1); $('#rp').onclick = () => go2(-1);
+    $('#rg').onchange = () => show(S.findIndex(q => q.no === +$('#rg').value), true);
+    $('#re').onclick = async () => {
+      const w = ++tok; $('#gf').innerHTML = '';
+      for (let n = i + 1; n < S.length; n++) {
+        if (S[n].me && !done[n]) { $('#gm').textContent = `Sonraki hatan aranıyor… (${n + 1} / ${S.length})`; await wait(0); if (!alive(r) || w !== tok) return; }
+        if (get(n).some(z => z.loss >= .02)) return show(n, true);
+      }
+      show(i, false); $('#gm').textContent += ' Buradan sonra 20 mEMG ve üstü hatan yok.';
+    };
+    const key = e => { if (!alive(r)) return document.removeEventListener('keydown', key); if (e.target.closest && e.target.closest('select,input')) return; if (e.key === 'ArrowRight') go2(1); if (e.key === 'ArrowLeft') go2(-1); };
+    document.addEventListener('keydown', key);
+    show(0, true);
   }
 
   /* ---------- dışarıdan maç yükleme ---------- */
@@ -307,21 +394,10 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     $('#imx').onclick = view; window.scrollTo(0, 0);
     try {
       E = await ANALIZ.engine(); if (!alive(r)) return;
-      const add = z => { if (z && z.loss != null) tally(T, z.loss, z.err); }, m = K.newMatch(x.len);
-      for (const g of x.log) {
-        T.games++; m.score = g.s.slice(); m.cube = 1; m.owner = -1; m.crawford = MAC.crawford(x.len, g.s, m.crawfordDone); if (m.crawford) m.crawfordDone = true;
-        let b = BG.START;
-        for (const a of g.a) {
-          const me = a[0] === '1', k = a.slice(1);
-          if (i++ % 4 === 0) { say(`${T.games}. oyun, ${Math.round(i / total * 100)}% tamam`); $('#imp').style.width = i / total * 100 + '%'; await wait(0); if (!alive(r)) return; }
-          if (k === 'D') { if (me) add(judgeCube(b, K.info(m, 1), 'D')); }
-          else if (k === 'T' || k === 'P') { if (me) add(judgeCube(K.swap(b), K.info(m, 0), k)); if (k === 'T') { m.cube *= 2; m.owner = +a[0]; } }
-          else {
-            if (me && K.canDouble(m, 1)) add(judgeCube(b, K.info(m, 1), 'ND'));
-            const y = MAC.play(me ? b : K.swap(b), k); if (me && k.length > 2) add(judgeMove(b, [+k[0], +k[1]], y, K.info(m, 1)));
-            b = me ? y : K.swap(y);
-          }
-        }
+      for (const q of walk(x)) {
+        T.games = q.no;
+        if (i++ % 4 === 0) { say(`${T.games}. oyun, ${Math.round(i / total * 100)}% tamam`); $('#imp').style.width = i / total * 100 + '%'; await wait(0); if (!alive(r)) return; }
+        judge(q).forEach(z => tally(T, z.loss, z.err));
       }
     } catch (e) { if (alive(r)) { say('Maç değerlendirilemedi. Hiçbir şey kaydedilmedi.'); $('#imx').textContent = 'Geri dön'; } return; }
     while (P.hist.some(h => h.t === t)) t++;
@@ -382,7 +458,8 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     host.innerHTML = `<h2>Maç özeti</h2>${h.n ? `<div class="stats big">${tile(`${h.me}–${h.op}`, h.to ? 'süre bitti, maç motorun' : 'sen – ' + rival)}${tile(avg(h.n, h.loss), `mEMG / karar (${h.n} karar)`)}${h.mn != null ? tile(avg(h.mn, h.ml), `hamle (${h.mn})`) + tile(avg(h.cn, h.cl), `küp (${h.cn})`) : ''}${h.tl != null && !h.to ? tile(mmss(h.tl * 1000), 'kalan süre') : ''}${h.pn ? tile(`${h.pk}/${h.pn}`, 'pip sayımı') : ''}</div>
 <p class="muted small">Karar başına ortalama kayıp; küçük olan iyidir. Zorunlu hamleler ve açık "double yok" kararları sayılmaz. Değerlendirme ${TUTOR}-ply.</p>` : '<p>Bu maçta değerlendirilen karar yok.</p>'}
 ${l.length ? `<div class="row"><button class="btn pri" id="gz">Hatalarımdan sınav (${l.length} soru)</button><span class="small muted" id="gzt" role="status"></span></div><p class="small muted">Sorular Kendi pozisyonlarım'a eklenir, cevapların Gelişim sayfasına işlenir.</p><h3>En büyük hataların</h3>${errList(l)}` : h.n ? '<p>Bu maç için saklanan hata yok (yalnızca 20 mEMG ve üstü saklanır).</p>' : ''}
-${h.log ? '<h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün hamlelerini .mat dosyası olarak al; GNU Backgammon\'da Dosya > Aç ile açıp daha derin analiz yapabilirsin.</p><div class="row"><button class="btn" id="gmat">Maç dosyasını al</button><span class="small muted" id="gmatt" role="status"></span></div>' : ''}`;
+${h.log ? '<h3>Maçı izle</h3><p class="small muted">Bütün maçı hamle hamle izle; her kararının yanında motorun tercihi ve kaybın görünür.</p><div class="row"><button class="btn pri" id="grp">Baştan sona izle</button></div><h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün hamlelerini .mat dosyası olarak al; GNU Backgammon\'da Dosya > Aç ile açıp daha derin analiz yapabilirsin.</p><div class="row"><button class="btn" id="gmat">Maç dosyasını al</button><span class="small muted" id="gmatt" role="status"></span></div>' : ''}`;
+    if (h.log) $('#grp').onclick = () => replay(h);
     if (h.log) $('#gmat').onclick = async () => { $('#gmatt').textContent = await APP.giveFile(new File([MAC.format(h)], MAC.name(h), { type: 'text/plain' }), 'Maç dosyası'); };
     bindErrs(l, P.hist.includes(h) ? h : null);
     if ($('#gz')) $('#gz').onclick = () => { if (!APP.quiz(l.map(e => e.o), 'Maç hataların')) $('#gzt').textContent = 'Sorular kaydedilemedi: depolama alanı dolu ya da kapalı.'; };
@@ -400,12 +477,13 @@ ${h.log ? '<h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün ha
     h.innerHTML = `<div class="card"><h3>${mv ? `${x.dice.join('-')} atışı` : 'Küp kararı: ' + esc(e.mine)}</h3><p class="muted">${motor ? 'Tahta double diyen motorun gözünden: açık taşlar motorun. ' : ''}${s ? `Skor: ${motor ? 'motor' : 'sen'} ${s.me}-away, ${motor ? 'sen' : 'motor'} ${s.opp}-away${s.craw ? ' (Crawford)' : ''}.` : 'Para oyunu.'}</p>
 <div id="gxb">${BG.render(x.b, o)}</div>
 <div class="scroll"><table><thead><tr><th class="name">${mv ? 'Hamle' : 'Seçenek'}</th><th>Equity</th><th>Fark</th></tr></thead><tbody>${mv ? x.h.map((y, i) => `<tr class="${y.m === e.mine ? 'me' : ''}"><td class="name"><button class="link" data-mv="${i}">${esc(y.m)}</button></td><td>${eqf(y.eq)}</td><td>${i ? eqf(y.eq - x.h[0].eq) : '0'}</td></tr>`).join('') :
-        [['No double', x.nd], ['Double / Take', x.dt], ['Double / Pass', x.dp]].map(([t, v]) => `<tr><td class="name">${t}</td><td>${eqf(v)}</td><td>${eqf(v - best)}</td></tr>`).join('')}</tbody></table></div>
+        [['No double', x.nd], ['Double / Take', x.dt], ['Double / Pass', x.dp]].map(([t, v]) => `<tr><td class="name">${t}</td><td>${eqf(v)}</td><td>${eqf(v - best)}</td></tr>`).join('')}</tbody></table></div><div id="gxw"></div>
 <div class="row">${from ? '<button class="btn sm pri" id="gxp">Buradan oyna</button>' : ''}<button class="btn sm ${from ? '' : 'pri'}" id="gxs">Soru olarak kaydet</button><button class="btn sm ghost" id="gxc">Kapat</button><span class="small muted" id="gxt" role="status"></span></div></div>`;
     document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => BG.animate($('#gxb'), x.b, x.h[+b.dataset.mv].m, o));
     $('#gxs').onclick = () => { const id = APP.addRec(e.o); $('#gxt').textContent = id ? 'Kaydedildi: Sınavlar > Kendi pozisyonlarım.' : 'Kaydedilemedi.'; if (id) $('#gxs').disabled = true; };
     if (from) $('#gxp').onclick = () => practice({ o: e.o, mine: e.mine, t: from.t, level: Math.max(2, from.level) }); // en az İleri: rakip bilerek hata yapmasın
     $('#gxc').onclick = () => { h.innerHTML = ''; };
+    const gw = $('#gxw'); (E ? Promise.resolve() : ANALIZ.engine().then(x => { E = x; }).catch(() => { })).then(() => wait(30)).then(() => { if (gw.isConnected) gw.innerHTML = why(e.o, e.mine); });
     h.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   function actions(list, msg) {

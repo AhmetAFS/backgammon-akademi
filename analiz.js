@@ -187,9 +187,30 @@ ${st.len ? `<label>Benim puanım <input id="ms" type="number" min="0" max="${st.
 ${c.cd === 15 ? '<p>Küp bu durumda kullanılamıyor (küp rakipte ya da Crawford oyunu).</p>' : `<div class="scroll"><table><thead><tr><th class="name">Seçenek</th><th>Equity</th><th>Fark</th></tr></thead><tbody>
 <tr><td class="name">No double</td><td>${eqf(c.nd)}</td><td>${eqf(c.nd - opt)}</td></tr><tr><td class="name">Double / Take</td><td>${eqf(c.dt)}</td><td>${eqf(c.dt - opt)}</td></tr><tr><td class="name">Double / Pass</td><td>${eqf(c.dp)}</td><td>${eqf(c.dp - opt)}</td></tr></tbody></table></div>`}
 <p>Sırası gelen (sen): kazanma ${pct(c.p[0])}, gammon ${pct(c.p[1])}, backgammon ${pct(c.p[2])}; kayıpta gammon ${pct(c.p[3])}. Kübsüz equity ${eqf(c.eq)}.</p>
-<p class="small muted">GNU Backgammon 1.07, ${st.ply}-ply cubeful, cihazında ${Math.round(performance.now() - t0)} ms. ${m.len ? 'Equity normalize maç equity\'sidir (EMG), Kazaross-XG2.' : 'Para oyunu, Jacoby ve beaver kapalı.'}</p></div>${tail()}`;
+<p class="small muted">GNU Backgammon 1.07, ${st.ply}-ply cubeful, cihazında ${Math.round(performance.now() - t0)} ms. ${m.len ? 'Equity normalize maç equity\'sidir (EMG), Kazaross-XG2.' : 'Para oyunu, Jacoby ve beaver kapalı.'}</p></div>${m.owner === 0 ? '' : '<div class="card"><h3>Skora göre küp kararı</h3><p class="small muted">Aynı pozisyonda double ve take kararının maç skoruna göre nasıl değiştiğini gör.</p><div class="row"><button class="btn sm pri" id="stb">Tabloyu hesapla</button><span class="small muted" id="sts" role="status"></span></div><div id="stt"></div></div>'}${tail()}`;
+      if ($('#stb')) $('#stb').onclick = () => scoreTable(E, b, m);
     }
     bindTail();
+  }
+  // küp kararının kısa adı: [yazı, renk sınıfı]; küp kullanılamıyorsa ya da etkisizse null
+  function act(E, c) {
+    const t = E.CD[c.cd] || ''; if (c.cd === 15 || t.includes('dead')) return null;
+    const take = c.dt <= c.dp;
+    return /^Too good/.test(t) ? ['TG / ' + (take ? 'take' : 'pass'), 'tg'] : /^No/.test(t) ? ['ND / ' + (take ? 'take' : 'pass'), 'nd'] : take ? ['D / take', 'dt'] : ['D / pass', 'dp'];
+  }
+  const AWAY = [2, 3, 4, 5, 6, 7], OPP = [1, 2, 3, 4, 5, 6, 7];
+  async function scoreTable(E, b, m) {
+    const btn = $('#stb'), host = $('#stt'), ply = Math.min(2, st.ply), cells = {}; btn.disabled = true; let n = 0;
+    const one = inf => { const c = E.cube(b, ply, inf), a = act(E, c); return a ? `<td class="st-${a[1]}"><b>${a[0]}</b><small>${eqf(Math.min(c.dt, c.dp) - c.nd)}</small></td>` : '<td class="muted">—</td>'; };
+    for (const a of AWAY) for (const o of OPP) {
+      const len = Math.max(a, o); cells[a + '-' + o] = one({ len, myScore: len - a, oppScore: len - o, crawford: false, cube: m.cube, owner: m.owner });
+      if (++n % 3 === 0) { $('#sts').textContent = `${n} / ${AWAY.length * OPP.length}`; await new Promise(r => setTimeout(r, 0)); if (!host.isConnected) return; }
+    }
+    const money = one({ len: 0, cube: m.cube, owner: m.owner });
+    $('#sts').textContent = '';
+    host.innerHTML = `<div class="scroll"><table class="stab"><thead><tr><th class="name">Sen \\ Rakip</th>${OPP.map(o => `<th>${o}-away${o === 1 ? '*' : ''}</th>`).join('')}</tr></thead><tbody>${AWAY.map(a => `<tr><td class="name"><b>${a}-away</b></td>${OPP.map(o => cells[a + '-' + o]).join('')}</tr>`).join('')}<tr><td class="name"><b>Para</b></td>${money}</tr></tbody></table></div>
+<p class="small muted">D: double, ND: henüz double yok, TG: too good (gammon için oyna). Alttaki sayı double'ın double etmemeye göre kazandırdığı equity. — : küp kullanılamıyor ya da etkisiz. * Crawford oyunundan sonrası. ${ply}-ply.</p>`;
+    btn.remove();
   }
   function tail() {
     return `<div class="card"><h3>Bu pozisyon üzerinden çalış</h3><div class="row"><button class="btn sm pri" id="mkq">Soru olarak kaydet</button><span class="small muted" id="mkqs"></span></div>

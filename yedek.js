@@ -8,7 +8,7 @@ const YEDEK = (() => {
   const arr = x => Array.isArray(x) ? x : [];
   const time = x => num(x, 1, 9e15);
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-  const ID = /^(cm|cx|r|h|o|t|p|u|a)\d{1,6}$/;
+  const ID = /^(cm|cx|r|h|o|t|p|u|a|b)\d{1,6}$/;
 
   function pack(d, when) { return JSON.stringify({ app: APPID, v: VER, t: when, att: d.att, box: d.box, done: d.done, own: d.own, hist: d.hist }); }
 

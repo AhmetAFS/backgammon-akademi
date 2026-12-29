@@ -15,7 +15,7 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const THEME = { race: 'Yarış', bearoff_contact: 'Kontaklı toplama', blitz: 'Blitz', prime: 'Prime', holding: 'Holding', backgame: 'Back game', middle: 'Orta oyun', opening: 'Erken oyun' };
 const AREAS = {
   pip: ['Pip sayma', 'pip'], yaris: ['Yarış küpü', 'yaris'], kupD: ['Double kararı (para)', 'kup'], kupT: ['Take kararı (para)', 'kup'],
-  macD: ['Double kararı (maç)', 'mac'], macT: ['Take kararı (maç)', 'mac'], acilis: ['Açılış hamleleri', 'acilis'], cevap: ['Açılış cevapları', 'acilis'], kuram: ['Kuram ve kurallar', 'kural']
+  macD: ['Double kararı (maç)', 'mac'], macT: ['Take kararı (maç)', 'mac'], acilis: ['Açılış hamleleri', 'acilis'], cevap: ['Açılış cevapları', 'acilis'], toplama: ['Taş toplama', 'yaris'], kuram: ['Kuram ve kurallar', 'kural']
 };
 Object.keys(THEME).forEach(k => AREAS['h-' + k] = ['Hamle: ' + THEME[k], 'strateji']);
 const ACT = { ND: 'No double', D: 'Double', TG: 'Too good' };
@@ -64,6 +64,8 @@ function allItems() {
   D.opening.forEach((x, i) => L.push({ id: 'o' + i, k: 'open', x, areas: ['acilis'] }));
   // açılış cevapları: 15 açılış x 21 atış, numara sırası sabit kalmalı (cevap kaydı buna bağlı)
   (window.BG_REPLY || []).forEach((o, k) => o.q.forEach((q, i) => { const b = [o.b, BG.START[1]]; L.push({ id: 'a' + (k * 21 + i), k: 'reply', areas: ['cevap'], x: { op: o, b, dice: q.d, h: q.h, theme: 'opening', pip: [BG.pip(b[1]), BG.pip(b[0])], ply: 3 } }); }));
+  // taş toplama: kesin hesaplanmış pozisyonlar; sıra sabit kalmalı
+  (window.BG_TOPLAMA || []).forEach((x, i) => L.push({ id: 'b' + i, k: x.dice ? 'move' : 'cube', x: { ...x, theme: 'race', exact: true, kind: 'money', score: null, pip: [BG.pip(x.b[1]), BG.pip(x.b[0])] }, areas: ['toplama', 'toplama'] }));
   THEORY.forEach((x, i) => L.push({ id: 't' + i, k: 'theory', x, areas: ['kuram'] }));
   D.pipPos.forEach((x, i) => L.push({ id: 'p' + i, k: 'pip', x, areas: ['pip'] }));
   OWN.forEach((o, i) => L.push(ownItem(o, i)));
@@ -95,6 +97,11 @@ function ownItem(o, i) {
 // aynı pozisyon, zar, skor ve küp = aynı soru
 const recSig = q => JSON.stringify([q.k, q.x.b, q.x.dice || 0, q.x.score ? [q.x.score.me, q.x.score.opp, q.x.score.len, !!q.x.score.craw] : 0, q.x.cube ? [q.x.cube.v, q.x.cube.owner] : 0]);
 window.APP = {
+  // take için gereken yaklaşık kazanma şansı; double diyenin gözünden kayıtlı soru
+  takeText(x) {
+    if (x.score) { const s = x.score, t = takePoint(s.opp, s.me, s.post, (x.cube || { v: 1 }).v); return t > 0 && t < 1 ? `${pct(t)} (bu skorda, gammon ve sonraki küp hesaba katılmadan)` : ''; }
+    const g = gammonTP(x.p); return `${pct(g.live)}–${pct(g.dead)}${x.p[1] >= .01 ? ' (gammonlar dahil)' : ''}`;
+  },
   themeOf,
   // analiz/oyun sonucunu soru kaydına çevirir; skor ve küp konumu yalnızca varsayılandan farklıysa yazılır
   toOwn(r) {
@@ -137,7 +144,7 @@ function weakAreas() {
 
 /* ---------- oturum ---------- */
 let Q = null;
-function startQuiz(name, ids, back, daily) { Q = { name, ids, i: 0, res: [], back: back || '#sinavlar', daily }; location.hash = 'calis'; route(); }
+function startQuiz(name, ids, back, daily, sec) { Q = { name, ids, i: 0, res: [], back: back || '#sinavlar', daily, sec }; location.hash = 'calis'; route(); }
 function pick(filter, n) {
   const c = ITEMS.filter(filter);
   const seen = new Set(S.att.map(a => a.id));
@@ -145,12 +152,14 @@ function pick(filter, n) {
   return fresh.concat(old).slice(0, n).map(x => x.id);
 }
 const QUIZ = {
-  tani: { t: 'Başlangıç değerlendirmesi', s: 'Tüm alanlardan 18 soru. Zayıf alanlarını ilk kez burada çıkarırız.', run: () => shuffle([].concat(pick(x => x.id.startsWith('cm'), 3), pick(x => x.id.startsWith('cx'), 2), pick(x => x.id.startsWith('r'), 3), pick(x => x.k === 'move', 4), pick(x => x.k === 'open', 2), pick(x => x.k === 'theory', 2), pick(x => x.k === 'pip', 2))) },
+  tani: { t: 'Başlangıç değerlendirmesi', s: 'Tüm alanlardan 18 soru. Zayıf alanlarını ilk kez burada çıkarırız.', run: () => shuffle([].concat(pick(x => x.id.startsWith('cm'), 3), pick(x => x.id.startsWith('cx'), 2), pick(x => x.id.startsWith('r'), 3), pick(x => x.k === 'move' && !x.x.exact, 4), pick(x => x.k === 'open', 2), pick(x => x.k === 'theory', 2), pick(x => x.k === 'pip', 2))) },
   'kup-para': { t: 'Küp sınavı: para oyunu', s: '72 pozisyon. Önce double kararı, sonra rakip olarak take/pass.', run: () => pick(x => x.id.startsWith('cm'), 10) },
   'kup-mac': { t: 'Küp sınavı: maç skoru', s: '36 pozisyon, farklı skorlarda. Para oyunu kararıyla karşılaştırılır.', run: () => pick(x => x.id.startsWith('cx'), 10) },
   yaris: { t: 'Yarış küpü sınavı', s: '56 yarış pozisyonu. Pip say, formülü uygula, karar ver; formüllerin motora göre isabeti gösterilir.', run: () => pick(x => x.id.startsWith('r'), 10) },
+  hizli: { t: 'Süreli küp çalışması', s: 'Para, maç ve yarış pozisyonlarından 10 küp sorusu. Her soruda iki karar için toplam 20 saniyen var; süre dolarsa cevap yanlış sayılır.', sec: 20, alt: ['hizli-15', '15 saniyeyle'], run: () => pick(x => /^(cm|cx|r)\d/.test(x.id), 10) },
+  toplama: { t: 'Taş toplama', s: 'Son birkaç taş: hamle ve küp soruları. Cevaplar tahmin değil, bütün olasılıkların kesin hesabıdır.', run: () => pick(x => x.x.exact, 10) },
   pip: { t: 'Pip sayma sınavı', s: 'Süreli. İki tarafın pip sayısını gir.', run: () => pick(x => x.k === 'pip', 8) },
-  hamle: { t: 'Hamle sınavı', s: '98 pozisyon, temaya göre seçilebilir. Adaylar motorun ilk beş hamlesidir.', run: (th) => pick(x => x.k === 'move' && (!th || x.x.theme === th), 10) },
+  hamle: { t: 'Hamle sınavı', s: '98 pozisyon, temaya göre seçilebilir. Adaylar motorun ilk beş hamlesidir.', run: (th) => pick(x => x.k === 'move' && !x.x.exact && (!th || x.x.theme === th), 10) },
   acilis: { t: 'Açılış sınavı', s: '15 açılış atışı.', run: () => pick(x => x.k === 'open', 15) },
   cevap: { t: 'Açılış cevapları', s: 'Rakip açılışını oynadı, sen zar attın: 15 açılış × 21 atış, 315 pozisyon.', run: (o) => pick(x => x.k === 'reply' && (!o || x.x.op.d.join('') === o), 15) },
   kuram: { t: 'Kuram sınavı', s: 'Kurallar, take point matematiği, yarış formülleri ve maç kuralları.', run: () => pick(x => x.k === 'theory', 12) },
@@ -165,7 +174,7 @@ function route() {
   if (!D) return;
   if (h.startsWith('ders-')) return lesson(h.slice(5));
   if (h === 'sinavlar') return quizzes();
-  if (h.startsWith('sinav-')) { const r = h.slice(6), hm = /^(hamle|cevap)-(\w+)$/.exec(r), k = hm ? hm[1] : r, th = hm ? hm[2] : null, q = QUIZ[k]; if (q) return startQuiz(q.t + (th ? ': ' + (THEME[th] || th.split('').join('-')) : ''), q.run(th), k === 'cevap' && th ? '#ders-acilis' : null); }
+  if (h.startsWith('sinav-')) { const r = h.slice(6), hm = /^(hamle|cevap|hizli)-(\w+)$/.exec(r), k = hm ? hm[1] : r, th = hm ? hm[2] : null, q = QUIZ[k]; if (q) return startQuiz(q.t + (th ? ': ' + (k === 'hizli' ? th + ' saniye' : THEME[th] || th.split('').join('-')) : ''), q.run(th), k === 'cevap' && th ? '#ders-acilis' : null, false, q.sec && (+th === 15 ? 15 : q.sec)); }
   if (h === 'calis' && Q) return step();
   if (h === 'gelisim') return progress();
   if (h === 'kaynak') return sources();
@@ -303,7 +312,7 @@ function metTables() {
 }
 function quizzes() {
   const st = areaStats();
-  main().innerHTML = `<section class="wrap"><h1>Sınavlar</h1><p class="lead">Her cevap kaydedilir; yanlışlar tekrar setine girer.</p><div class="cards">${Object.entries(QUIZ).map(([k, q]) => `<div class="card"><h3>${esc(q.t)}</h3><p>${esc(q.s)}</p><a class="btn sm pri" href="#sinav-${k}">Başla</a></div>`).join('')}</div>
+  main().innerHTML = `<section class="wrap"><h1>Sınavlar</h1><p class="lead">Her cevap kaydedilir; yanlışlar tekrar setine girer.</p><div class="cards">${Object.entries(QUIZ).map(([k, q]) => `<div class="card"><h3>${esc(q.t)}</h3><p>${esc(q.s)}</p><a class="btn sm pri" href="#sinav-${k}">Başla</a>${q.alt ? ` <a class="btn sm" href="#sinav-${q.alt[0]}">${q.alt[1]}</a>` : ''}</div>`).join('')}</div>
 <h2>Hamle sınavı: temaya göre</h2><div class="row wrapr">${Object.keys(THEME).map(t => `<a class="btn sm" href="#sinav-hamle-${t}">${THEME[t]}</a>`).join('')}</div></section>`;
 }
 /* ---------- yedek ---------- */
@@ -364,7 +373,7 @@ function bindRev() {
     startQuiz('Tekrar seti: ' + (a === 'mix' ? 'karışık' : AREAS[a][0]), ids, '#gelisim');
   });
 }
-const FILES = ['index.html', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
+const FILES = ['index.html', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
 async function bindDownload() {
   const b = $('#dl'); if (!b) return;
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { }
@@ -426,15 +435,30 @@ function cubeQ(it) {
 <div class="pipline"><button class="btn sm ghost" id="pipb">Pip sayısını göster</button><span id="pipv"></span></div>
 <div class="ask" id="a1"><p><b>1.</b> Sıra sende, zar atmadan önce; ${cubeTxt(x)}. Kararın?</p><div class="opts">${['ND', 'D', 'TG'].map(k => `<button class="opt" data-a="${k}">${ACT[k]}</button>`).join('')}</div></div>
 <div class="ask" id="a2" hidden><p><b>2.</b> Şimdi rakibin yerindesin: double gelirse?</p><div class="opts"><button class="opt" data-t="1">Take</button><button class="opt" data-t="0">Pass</button></div></div><div id="rev"></div>`);
+  if (Q.sec) countdown(Q.sec, () => { document.querySelectorAll('[data-a],[data-t]').forEach(z => z.disabled = true); $('#a2').hidden = false; revealCube(it, a1, null); });
   $('#pipb').onclick = () => { $('#pipv').textContent = `Sen ${x.pip[0]} · rakip ${x.pip[1]}`; $('#pipb').remove(); };
   let a1;
   document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { a1 = b.dataset.a; document.querySelectorAll('[data-a]').forEach(z => z.disabled = true); b.classList.add('sel'); $('#a2').hidden = false; });
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-t]').forEach(z => z.disabled = true); b.classList.add('sel'); revealCube(it, a1, b.dataset.t === '1'); });
 }
+// süreli çalışma: süre soru ekrandayken işler, cevap verilince ya da sayfadan çıkılınca durur
+let tick = 0;
+function countdown(sec, end) {
+  clearInterval(tick); const t0 = performance.now(), e = document.createElement('div'); e.className = 'qtime'; e.setAttribute('role', 'timer');
+  e.innerHTML = '<b></b><span class="bt"><i class="hi"></i></span>'; $('.qbar').after(e);
+  const draw = () => {
+    if (!e.isConnected) return clearInterval(tick);
+    const left = sec - (performance.now() - t0) / 1000; e.firstChild.textContent = Math.max(0, Math.ceil(left)) + ' sn'; const i = e.querySelector('i'); i.style.width = Math.max(0, left / sec * 100) + '%'; i.className = left < 5 ? 'lo' : 'hi';
+    if (left <= 0) { clearInterval(tick); end(); }
+  };
+  draw(); tick = setInterval(draw, 200);
+}
+// a1 ya da take boşsa süre dolmuştur: o karar yanlış sayılır, kaybı yanlış seçeneğinki kadardır
 function revealCube(it, a1, take) {
+  clearInterval(tick);
   const x = it.x, dbl = Math.min(x.dt, x.dp), opt = Math.max(x.nd, dbl);
-  const chosen = a1 === 'D' ? dbl : x.nd, l1 = Math.max(0, opt - chosen);
-  const ok1 = a1 === 'D' ? x.act === 'D' : x.act !== 'D';
+  const chosen = a1 === 'D' ? dbl : x.nd, l1 = a1 ? Math.max(0, opt - chosen) : Math.abs(x.nd - dbl);
+  const ok1 = !a1 ? false : a1 === 'D' ? x.act === 'D' : x.act !== 'D';
   const note1 = ok1 && a1 !== 'D' && a1 !== x.act ? ` Doğru aksiyon (double yok), ama gerekçe ${x.act === 'TG' ? 'too good: gammon için oynamaya devam' : 'henüz double için erken'}.` : '';
   const ok2 = take === x.take, l2 = ok2 ? 0 : Math.abs(x.dp - x.dt);
   const [ad, at] = it.areas;
@@ -447,18 +471,21 @@ function revealCube(it, a1, take) {
     const s = x.score, tp = takePoint(s.opp, s.me, s.post, cubeOf(x).v), mc = x.moneyCmp || null;
     extra = mc ? `<p>Bu skorda rakibin ölü küp, gammonsuz take point'i <b>${pct(tp)}</b> (para: %25). Rakibin bu pozisyondaki kazanma şansı ${pct(1 - x.p[0])}; gammonlar ve küp sahipliği motor kararında hesaba katıldı.</p>
 <p>Aynı pozisyon para oyununda: <b>${ACT[mc.act]} / ${mc.take ? 'Take' : 'Pass'}</b> (ND ${eqf(mc.nd)}, D/T ${eqf(mc.dt)}). ${mc.act !== x.act || mc.take !== x.take ? '<b>Skor kararı değiştiriyor.</b>' : 'Skor kararı değiştirmiyor.'}</p>` : `<p>Bu skorda rakibin ölü küp, gammonsuz take point'i <b>${pct(tp)}</b> (para: %25). Rakibin kazanma şansı ${pct(1 - x.p[0])}.</p>`;
+  } else if (x.exact) {
+    extra = `<p>Kazanma şansın ${pct(x.p[0])}, rakibin ${pct(1 - x.p[0])}. Gammon olmayan bir oyunda take için kabaca %25 gerekir; küpü alan onu sonra kullanabiliyorsa biraz daha azı yeter.</p>`;
   } else if (!it.race) {
     const g = gammonTP(x.p);
     extra = `<p>Rakibin kazanma şansı ${pct(g.takerWin)}. Gammonlu take point: ölü küp ${pct(g.dead)}, tam canlı küp ${pct(g.live)} (W = ${g.Wt.toFixed(2).replace('.', ',')}, L = ${g.Lt.toFixed(2).replace('.', ',')}).</p>`;
   } else extra = raceReveal(x, false);
   $('#rev').innerHTML = `<div class="reveal ${ok1 && ok2 ? 'good' : 'bad'}">
 <h3>Motor: ${esc(x.txt)}</h3>
-<p>${ok1 ? '✓' : '✗'} Double kararın: ${ACT[a1]}${l1 ? ` (kayıp ${mE(l1)} mEMG)` : ''}.${note1} ${ok2 ? '✓' : '✗'} Take kararın: ${take ? 'Take' : 'Pass'}${l2 ? ` (kayıp ${mE(l2)} mEMG)` : ''}.</p>
+<p>${ok1 ? '✓' : '✗'} Double kararın: ${a1 ? ACT[a1] : 'süre doldu'}${l1 ? ` (kayıp ${mE(l1)} mEMG)` : ''}.${note1} ${ok2 ? '✓' : '✗'} Take kararın: ${take == null ? 'süre doldu' : take ? 'Take' : 'Pass'}${l2 ? ` (kayıp ${mE(l2)} mEMG)` : ''}.</p>
 <div class="scroll"><table><thead><tr><th class="name">Seçenek</th><th>Equity</th><th>Fark</th></tr></thead><tbody>
 <tr><td class="name">No double</td><td>${eqf(x.nd)}</td><td>${eqf(x.nd - opt)}</td></tr><tr><td class="name">Double / Take</td><td>${eqf(x.dt)}</td><td>${eqf(x.dt - opt)}</td></tr><tr><td class="name">Double / Pass</td><td>${eqf(x.dp)}</td><td>${eqf(x.dp - opt)}</td></tr></tbody></table></div>
-<p class="small muted">Sırası gelen için olasılıklar: kazanma ${pct(x.p[0])}, gammon ${pct(x.p[1])}, backgammon ${pct(x.p[2])}; kayıpta gammon ${pct(x.p[3])}. ${x.kind === 'match' ? 'Equity normalize maç equity\'sidir (EMG).' : ''} GNU Backgammon ${x.ply != null ? x.ply : 3}-ply.</p>${extra}</div>${nextBtn()}`;
+<p class="small muted">Sırası gelen için olasılıklar: kazanma ${pct(x.p[0])}, gammon ${pct(x.p[1])}, backgammon ${pct(x.p[2])}; kayıpta gammon ${pct(x.p[3])}. ${x.kind === 'match' ? 'Equity normalize maç equity\'sidir (EMG).' : ''} ${x.exact ? EXACT : `GNU Backgammon ${x.ply != null ? x.ply : 3}-ply.`}</p>${extra}</div>${nextBtn()}`;
   bindNext();
 }
+const EXACT = 'Kesin hesap: iki tarafın bütün atışları ve küp seçenekleri oyun sonuna kadar hesaplandı.';
 function moveQ(it) {
   const x = it.x, open = it.k === 'open', near = open || it.k === 'reply', dice = open ? x.d : x.dice, b = open ? BG.START : x.b;
   const cand = (open ? x.h.slice(0, 4) : x.h).map((h, i) => ({ ...h, i }));
@@ -474,9 +501,9 @@ function moveQ(it) {
     const area = it.areas[0]; record(it.id, area, ok, loss); bump(it.id, ok); next(ok, loss, area, it);
     $('#rev').innerHTML = `<div class="reveal ${ok ? 'good' : 'bad'}"><h3>${ok ? '✓ Doğru' : '✗ En iyi hamle: ' + esc(best.m)}</h3>
 <p>${loss > 0.0001 ? `Seçtiğin hamle ${mE(loss)} mEMG kaybettiriyor.` : 'Motorun birinci tercihi.'}${near && ok && loss > 0.0001 ? ' Fark 0,02\'nin altında: pratikte eşdeğer.' : ''}</p>
-<div class="scroll"><table><thead><tr><th class="name">Hamle</th><th>Equity</th><th>Fark</th><th>Kazanma</th><th>Gammon</th></tr></thead><tbody>${cand.map(h => `<tr class="${h === c ? 'me' : ''}"><td class="name">${esc(h.m)}</td><td>${eqf(h.eq)}</td><td>${h.eq - best.eq ? eqf(h.eq - best.eq) : '0'}</td><td>${pct(h.p[0])}</td><td>${pct(h.p[1])}</td></tr>`).join('')}</tbody></table></div>
+<div class="scroll"><table><thead><tr><th class="name">Hamle</th><th>Equity</th><th>Fark</th><th>Kazanma</th><th>Gammon</th></tr></thead><tbody>${cand.map(h => `<tr class="${h === c ? 'me' : ''}"><td class="name">${esc(h.m)}</td><td>${eqf(h.eq)}</td><td>${h.eq - best.eq ? eqf(h.eq - best.eq) : '0'}</td><td>${pct(h.p[0])}</td><td>${pct(h.p[1])}</td></tr>`).join('')}</tbody></table></div>${loss >= .02 ? NEDEN.html(NEDEN.move(b, c, best)) : ''}
 <div class="row"><button class="btn sm" id="pb">En iyi hamleyi oynat</button>${c !== best ? '<button class="btn sm ghost" id="pc">Benim hamlemi oynat</button>' : ''}</div>
-<p class="small muted">GNU Backgammon ${x.ply != null ? x.ply : 3}-ply, cubeful; motorun standart hamle filtresiyle açıkça zayıf adaylar daha sığ derinlikte kalır. Seçenekler motorun ilk adaylarıdır.</p></div>${nextBtn()}`;
+<p class="small muted">${x.exact ? EXACT : `GNU Backgammon ${x.ply != null ? x.ply : 3}-ply, cubeful; motorun standart hamle filtresiyle açıkça zayıf adaylar daha sığ derinlikte kalır. Seçenekler motorun ilk adaylarıdır.`}</p></div>${nextBtn()}`;
     const play = m => BG.animate($('#bd'), b, m, { label: 'Hamle', ...look });
     $('#pb').onclick = () => play(best.m); if ($('#pc')) $('#pc').onclick = () => play(c.m);
     bindNext(); play(best.m);

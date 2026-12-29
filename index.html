@@ -85,6 +85,10 @@ input{font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:
 .play{max-width:max(340px,min(900px,calc((100dvh - 290px)*1.333)))}.gset{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .gbar{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0 8px}.gbar div{display:flex;flex-direction:column}.gbar b{font:800 20px Archivo,sans-serif}.gbar span{font-size:14px;color:var(--mut)}.gbar span b{font-size:14px;color:var(--acc)}.gbar .mid{text-align:center}.gbar .r{text-align:right}
 [hidden]{display:none!important}.gshare{background:var(--mut)}
+.why{margin:10px 0}.why ul{margin:4px 0 0;padding-left:20px}.why li{margin:3px 0}
+.qtime{display:grid;grid-template-columns:3.2em 1fr;gap:8px;align-items:center;margin:8px 0}
+.stab td{text-align:center;white-space:nowrap}.stab td small{display:block}.stab td.name{text-align:left}
+.st-dt{background:color-mix(in srgb,var(--ok) 22%,transparent)}.st-dp{background:color-mix(in srgb,var(--bad) 20%,transparent)}.st-tg{background:color-mix(in srgb,var(--gold) 30%,transparent)}
 .gbar .clk{font:800 26px Archivo,sans-serif;font-variant-numeric:tabular-nums;line-height:1.1}.gbar .clk.low{color:var(--bad)}#ga .pipf{flex:1;margin:0}
 .dice.onl{position:absolute;left:24%;top:50%;transform:translate(-50%,-50%)}.die{transition:opacity .2s}.die.used{opacity:.35}
 .gact{min-height:112px}.gact p{margin:10px 0 0;font-weight:600}.gact .row{margin:8px 0;min-height:44px}
@@ -136,6 +140,8 @@ button.link{background:none;border:0;padding:0;color:inherit;font:inherit;text-d
 <script src="gelisim.js"></script>
 <script src="mac.js"></script>
 <script src="cevap.js"></script>
+<script src="neden.js"></script>
+<script src="toplama.js"></script>
 <script src="app.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude|anthropic/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}</script>
 </body>
