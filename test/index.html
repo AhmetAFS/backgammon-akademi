@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="tr"><meta charset="utf-8"><title>Oyun kuralları testi</title>
+<body><h1>Oyun kuralları testi</h1><pre id="out">Çalışıyor…</pre>
+<script src="../board.js"></script><script src="../engine.js"></script><script src="../engine-bin.js"></script><script src="../oyun-kural.js"></script>
+<script>
+(async () => {
+  const out = [], K = KURAL; let bad = 0;
+  const ok = (n, v, x = '') => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n + ' ' + x); };
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), B = BG_BIN;
+  await BGEngine.init(b64(B.wasm), b64(B.wd), b64(B.os), B.met);
+
+  // 1) Rastgele oyunlarda her atış için yasal son pozisyonlar = GNU Backgammon'ın ürettikleri
+  let n = 0, diff = 0, notn = 0, none = 0, dbl = 0, w = [0, 0, 0, 0], first = '';
+  const t0 = performance.now();
+  for (let g = 0; g < 60; g++) {
+    let b = BG.START;
+    for (let i = 0; i < 400; i++) {
+      const d = [K.die(), K.die()], mine = K.finals(b, d), eng = BGEngine.moves(b, d[0], d[1], 0, null, 4000);
+      const keys = new Set(eng.map(e => { let x = b; for (let j = 0; j < 8 && e.mv[j] >= 0; j += 2) x = K.apply(x, e.mv[j], e.mv[j + 1]); const k = K.key(x); if (K.key(BG.applyMove(b, BGEngine.notation(b, e.mv))) !== k) notn++; return k; }));
+      n++; if (d[0] === d[1]) dbl++;
+      const same = eng.length === 0 ? mine.size === 1 && mine.has(K.key(b)) : mine.size === keys.size && [...keys].every(k => mine.has(k));
+      if (!eng.length) none++;
+      if (!same) { diff++; first = first || JSON.stringify({ b, d, m: mine.size, e: keys.size }); }
+      const a = [...mine.values()]; b = a[Math.floor(Math.random() * a.length)];
+      const r = K.won(b); if (r) { w[r]++; break; }
+      b = K.swap(b);
+    }
+  }
+  ok('yasal hamleler motorla aynı', !diff, `${n} atış, ${dbl} çift, ${none} hamlesiz, ${diff} fark ${first} (${Math.round(performance.now() - t0)} ms)`);
+  ok('hamle notasyonu aynı pozisyona götürüyor', !notn, notn + ' fark');
+  ok('bütün oyunlar bitti', w[1] + w[2] + w[3] === 60, `normal ${w[1]}, gammon ${w[2]}, backgammon ${w[3]}`);
+
+  // 2) Kazanç katı
+  const z = () => new Array(25).fill(0), side = o => { const a = z(); for (const k in o) a[k] = o[k]; return a; };
+  ok('normal / gammon / backgammon', K.won([side({ 0: 14 }), z()]) === 1 && K.won([side({ 5: 15 }), z()]) === 2 && K.won([side({ 5: 14, 24: 1 }), z()]) === 3 && K.won([side({ 5: 14, 18: 1 }), z()]) === 3 && K.won([side({ 5: 14, 17: 1 }), z()]) === 2);
+
+  // 3) Yalnızca bir zar oynanabiliyorsa büyük olan zorunlu
+  const one = [side({ 16: 2, 23: 2 }), side({ 23: 1 })]; // 24'ten 6 ve 5 açık, devamı (13) kapalı
+  one[0] = side({}); one[0][23 - 12] = 2;
+  ok('tek zar oynanınca büyük zar', K.next(one, [6, 5]).every(s => s.d === 6) && K.next(one, [6, 5]).length === 1);
+
+  // 4) Küp ve Crawford
+  const m = K.newMatch(5);
+  ok('küp başta iki tarafa açık', K.canDouble(m, 0) && K.canDouble(m, 1));
+  m.cube = 2; m.owner = 1; ok('küp yalnızca sahibinde', !K.canDouble(m, 0) && K.canDouble(m, 1));
+  K.settle(m, 1, 2); ok('4-0: Crawford', m.score[1] === 4 && m.crawford && !K.canDouble(m, 0) && m.cube === 1 && m.owner === -1);
+  K.settle(m, 0, 1); ok('4-1: Crawford sonrası', !m.crawford && K.canDouble(m, 0) && !K.canDouble(m, 1));
+  K.settle(m, 0, 3); ok('4-4: ikinci Crawford yok', !m.crawford && m.score[0] === 4);
+  ok('5: maç bitti', K.settle(m, 0, 1) === true);
+
+  // 5) Maç küpünde equity ölçeği: pass = 1 (normalize)
+  const mm = K.newMatch(7), c = BGEngine.cube(BG.START, 0, K.info(mm, 1));
+  ok('maç equity normalize', Math.abs(c.dp - 1) < .01, 'dp=' + c.dp.toFixed(3) + ' nd=' + c.nd.toFixed(3));
+
+  // 6) Hız
+  const tm = f => { const t = performance.now(); f(); return Math.round(performance.now() - t) + ' ms'; };
+  out.push('süre: hamle 2-ply 3-1 ' + tm(() => BGEngine.moves(BG.START, 3, 1, 2, null, 4000)) + ', 4-4 ' + tm(() => BGEngine.moves(BG.START, 4, 4, 2, null, 4000)) + ', küp 2-ply ' + tm(() => BGEngine.cube(BG.START, 2, K.info(mm, 1))));
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+})().catch(e => document.getElementById('out').textContent = 'HATA ' + e.stack);
+</script></body></html>

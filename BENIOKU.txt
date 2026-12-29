@@ -1,0 +1,10 @@
+Backgammon turnuva akademisi — internetsiz sürüm
+
+Bilgisayarda: zip'i aç, backgammon-akademi klasöründeki index.html dosyasını Chrome, Edge, Firefox veya Safari ile aç. Dersler, sınavlar, motora karşı maç, gelişim kaydı ve pozisyon analizi (GNU Backgammon motoru) internetsiz çalışır.
+
+Telefona uygulama olarak kurmak: klasörü HTTPS ile yayınla (kendi web alanın, GitHub Pages, Netlify vb.), adresi telefonda aç ve "Ana ekrana ekle" de. İlk açılıştan sonra internetsiz çalışır (sw.js).
+
+İnternet isteyenler: YouTube video bağlantıları, fotoğraftan pozisyon tanıma ve Claude'a soru sorma (bu ikisi yalnızca claude.ai içindeki sürümde).
+Gelişim kaydı tarayıcıda saklanır; farklı tarayıcı veya cihazlar arasında taşınmaz.
+
+Lisans: Analiz motoru GNU Backgammon 1.07 değerlendirme çekirdeğinin WebAssembly derlemesidir (GNU GPL v3 veya sonrası). Ağırlıklar (gnubg.wd), bir taraflı toplama veritabanı (gnubg_os0.bd) ve Kazaross-XG2 maç eşdeğer tablosu GNU Backgammon dağıtımındandır. Derleme için kullanılan yapıştırıcı kaynak kodu engine-src klasöründedir; GNU Backgammon 1.07.001 kaynak arşivi de aynı klasördedir. Lisans metni LICENSE dosyasındadır.
