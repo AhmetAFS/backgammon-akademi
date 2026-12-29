@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr"><meta charset="utf-8"><title>Günlük çalışma testi</title>
+<body><h1>Günlük çalışma testi</h1><pre id="out">Çalışıyor…</pre>
+<script src="../calisma.js"></script>
+<script>
+try {
+  const out = []; let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n + ' ' + x); };
+  const C = CALISMA, at = (g, s = 12) => new Date(2027, 2, 20 + g, s).getTime(), D0 = C.day(at(0)); // aralık yaz saati geçişini de içerir
+  const r = (id, g, o = 1, s = 12, a = 'x') => ({ id, a, ok: o, l: 0, t: at(g, s) }), due = l => { const x = C.sched(l).get('a'); return x.due - D0; };
+  ok('gün sınırı yerel gece yarısı', C.day(at(0, 0)) === D0 && C.day(at(0, 23)) === D0 && C.day(at(1, 0)) === D0 + 1 && C.day(at(12)) === D0 + 12);
+  ok('yanlış ertesi gün gelir', due([r('a', 0, 0)]) === 1);
+  ok('doğru: 2, 4, 8 gün', due([r('a', 0)]) === 2 && due([r('a', 0), r('a', 2)]) === 6 && due([r('a', 0), r('a', 2), r('a', 6)]) === 14);
+  ok('yanlış, aralığı başa alır', due([r('a', 0), r('a', 2), r('a', 6, 0)]) === 7);
+  ok('aynı gün yanlıştan sonra doğru: yine yarın', due([r('a', 0, 0, 10), r('a', 0, 1, 11)]) === 1);
+  ok('zamanı gelmeden çözmek aralığı uzatmaz', due([r('a', 0), r('a', 1)]) === 2);
+  ok('küp sorusunda iki karardan biri yanlışsa yanlış', due([r('a', 0, 1), { ...r('a', 0, 0), a: 'y' }]) === 1);
+  ok('seri', C.streak([r('a', 0), r('b', 1), r('c', 2)], at(2)) === 3 && C.streak([r('a', 0), r('b', 1)], at(2)) === 2 && C.streak([r('a', 0)], at(2)) === 0 && C.streak([], at(0)) === 0);
+
+  const areas = ['kup', 'mac', 'pip', 'kuram', 'yaris'], items = []; areas.forEach(a => { for (let i = 0; i < 30; i++) items.push({ id: a + i, areas: [a] }); });
+  const P = (o = {}) => C.plan({ items, errs: [], att: [], weak: [], now: at(0), ...o }), cnt = (p, w) => p.filter(x => x.why === w).length, uniq = p => new Set(p.map(x => x.id || x.o)).size === p.length;
+  const p0 = P(); ok('yeni kullanıcı: 10 farklı soru, konular dengeli', p0.length === 10 && uniq(p0) && areas.every(a => p0.filter(x => x.id.startsWith(a)).length === 2));
+  const many = items.slice(0, 20).map(x => r(x.id, -1, 0)), errs = ['e1', 'e2', 'e3', 'e4', 'e5'].map(e => ({ e }));
+  const p1 = P({ att: many, errs, weak: ['mac'] });
+  ok('karışım: 6 tekrar, 3 hata, 1 zayıf alan', p1.length === 10 && uniq(p1) && cnt(p1, 'tekrar') === 6 && cnt(p1, 'hata') === 3 && cnt(p1, 'zayif') === 1);
+  ok('en büyük hatalar önce', errs.slice(0, 3).every(e => p1.some(x => x.o === e)));
+  ok('bugün çözülen yeniden seçilmez', [...Array(30)].every(() => !P({ att: many.concat(items.slice(0, 5).map(x => r(x.id, 0))) }).some(x => items.slice(0, 5).some(y => y.id === x.id))));
+  ok('zamanı gelmemiş soru, yeni soru varken gelmez', cnt(P({ att: items.slice(0, 9).map(x => r(x.id, -1)) }), 'tekrar') === 0);
+  const small = items.slice(0, 12); ok('yeni soru kalmayınca eskilerle dolar', P({ items: small, att: small.map(x => r(x.id, -1)) }).length === 10);
+  ok('az soru varsa hata vermez', P({ items: items.slice(0, 3) }).length === 3 && P({ items: [] }).length === 0);
+
+  // 120 gün: her gün bir set, %70 doğru
+  const att = []; let short = 0, late = 0, back = 0, wrongs = 0;
+  for (let g = 0; g < 120; g++) {
+    const big = items.concat([...Array(300)].map((_, i) => ({ id: 'z' + i, areas: ['z' + i % 7] }))), p = C.plan({ items: big, errs: [], att, weak: ['kup'], now: at(g, 9) });
+    if (p.length !== 10 || !uniq(p)) short++;
+    const prev = new Set(att.filter(x => C.day(x.t) === D0 + g - 1 && !x.ok).map(x => x.id)); wrongs += prev.size; back += p.filter(x => prev.has(x.id)).length;
+    p.forEach((x, i) => att.push({ ...r(x.id, g, Math.random() < .7 ? 1 : 0), t: at(g, 9) + i * 6e4 }));
+  }
+  C.sched(att).forEach(x => { if (x.due < D0 + 120 - 14) late++; });
+  ok('120 gün: her set 10 farklı soru', !short); ok('120 gün: yanlışların çoğu ertesi gün geldi', back / wrongs > .8, Math.round(back / wrongs * 100) + '%');
+  ok('120 gün: iki haftadan çok geciken az', late < 15, late + ' soru');
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+} catch (e) { document.getElementById('out').textContent = 'HATA ' + e.stack; }
+</script></body></html>

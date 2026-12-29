@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="tr"><meta charset="utf-8"><title>Gelişim grafiği testi</title>
+<body><h1>Gelişim grafiği testi</h1><pre id="out">Çalışıyor…</pre>
+<script src="../gelisim.js"></script>
+<script>
+try {
+  const out = []; let bad = 0; const ok = (n, v) => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n); }, eq = (a, b) => Math.abs(a - b) < 1e-9;
+  const G = GELISIM, m = (t, mn, ml, cn = 0, cl = 0) => ({ t, len: 3, me: 3, op: 1, n: mn + cn, loss: ml + cl, mn, ml, cn, cl });
+  const l = G.usable([m(3, 10, .3), m(1, 10, .1), { t: 2, n: 9, loss: 1 }, m(4, 0, 0)]);
+  ok('eski ve kararsız maçlar elenir, tarihe göre sıralanır', l.length === 2 && l[0].t === 1 && l[1].t === 3);
+  const s = G.series([m(1, 10, .1), m(2, 30, .9)], 'm');
+  ok('tek maç değeri', eq(s[0].v, .01) && eq(s[1].v, .03)); ok('ortalama karar sayısıyla ağırlıklı', eq(s[1].avg, 1 / 40));
+  const c = G.series([m(1, 5, 0, 1, .5), m(2, 5, 0), m(3, 5, 0, 3, .1)], 'c');
+  ok('küp kararı olmayan maç atlanır', c[1] === null && eq(c[2].avg, .15));
+  const seq = [...Array(12)].map((_, i) => m(i, 10, i < 7 ? 1 : .5)), r = G.series(seq, 'm');
+  ok('çizgi yalnızca son 5 maçı sayar', eq(r[11].avg, .05) && eq(r[6].avg, .1) && eq(r[7].avg, .09));
+  const d = G.change(seq, 'm'); ok('dönem karşılaştırması', eq(d.now, .05) && eq(d.before, .1)); ok('10 maçtan azsa karşılaştırma yok', G.change(seq.slice(0, 9), 'm') === null && G.change(seq, 'c') === null);
+  ok('küçük fark benzer sayılır', G.verdict(.079, .081) === 'benzer' && G.verdict(0, 0) === 'benzer' && G.verdict(.05, .1).includes('iyi') && G.verdict(.1, .05).includes('kötü'));
+  ok('eksen 0\'dan başlar ve en büyük değeri kapsar', [0, 3, 10, 47, 99, 100, 226, 455, 1200].every(x => { const a = G.axis(x); return a[0] === 0 && a[a.length - 1] >= x && a.length >= 3 && a.length <= 5; }));
+  ok('maç yoksa bölüm yok, bir maçta açıklama var', G.html([]) === '' && G.html([m(1, 5, .1)]).includes('bir maç daha') && !G.html([m(1, 5, .1)]).includes('gch'));
+  const before = JSON.stringify(seq); G.html(seq); ok('kayıtlar değişmez', JSON.stringify(seq) === before);
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+} catch (e) { document.getElementById('out').textContent = 'HATA ' + e.stack; }
+</script></body></html>

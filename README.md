@@ -2,8 +2,8 @@
 
 Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çalışır, kurulum gerektirmez.
 
-- Dersler, sınavlar ve gelişim kaydı
-- GNU Backgammon motoruna karşı maç: küp, Crawford, dört seviye ve her karardan sonra hata değerlendirmesi
+- Dersler, sınavlar, günlük çalışma ve gelişim kaydı
+- GNU Backgammon motoruna karşı maç: küp, Crawford, dört seviye, hata değerlendirmesi ve maç saatli turnuva modu
 - Aynı motorla pozisyon analizi
 
 ## Çalıştırma
@@ -17,6 +17,9 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 | `app.js` | Sayfalar, sınavlar, gelişim kaydı |
 | `oyun-kural.js` | Tavla kuralları ve maç durumu (arayüzden bağımsız) |
 | `oyun.js` | Motora karşı oyun ekranı |
+| `gelisim.js` | Gelişim grafiği: maçtan maça hamle ve küp kaybı |
+| `mac.js` | Maç kaydı ve GNU Backgammon için .mat dosyası |
+| `calisma.js` | Günlük çalışma: tekrar takvimi ve soru seçimi |
 | `yedek.js` | Gelişim yedeği: dosya denetimi ve birleştirme |
 | `analiz.js` | Pozisyon analizi ve motorun yüklenmesi |
 | `board.js` | Tahta, zar ve küp çizimi |
@@ -27,7 +30,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 
 ## Test
 
-Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi sınar.
+Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi, `test/calisma.html` günlük çalışmayı, `test/gelisim.html` gelişim grafiğinin hesaplarını sınar.
 
 ## Lisans
 

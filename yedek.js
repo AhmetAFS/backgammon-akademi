@@ -46,8 +46,11 @@ const YEDEK = (() => {
   function histClean(h, k) {
     const r = { t: h.t, len: h.len, level: h.level, me: h.me, op: h.op, n: h.n, loss: h.loss };
     if (int(h.mn, 0, 1e6) && num(h.ml, 0, 1e6) && int(h.cn, 0, 1e6) && num(h.cl, 0, 1e6)) Object.assign(r, { mn: h.mn, ml: h.ml, cn: h.cn, cl: h.cl });
+    if (int(h.mode, 1, 2)) r.mode = h.mode; if (int(h.tl, 0, 1e5)) r.tl = h.tl; if (h.to === 1) r.to = 1;
+    if (int(h.pn, 1, 1e4) && int(h.pk, 0, h.pn)) Object.assign(r, { pn: h.pn, pk: h.pk });
     const errs = arr(h.errs).slice(0, 10).map(obj).map(e => { const o = ownClean(e.o, k); return o && num(e.loss, 0, 20) && int(e.no, 1, 1e4) && typeof e.mine === 'string' && (MV.test(e.mine) || ['Double', 'No double', 'Take', 'Pass'].includes(e.mine)) ? { loss: e.loss, no: e.no, mine: e.mine, o } : null; }).filter(Boolean);
     if (errs.length) r.errs = errs;
+    const log = h.log && MAC.clean(h.log); if (log) r.log = log;
     return r;
   }
   // text -> temiz veri; yedek dosyası değilse null. k = { areas, themes, acts, lessons }

@@ -95,5 +95,14 @@ const KURAL = (() => {
     const owner = m.owner === -1 ? -1 : m.owner === side ? 1 : 0;
     return m.len ? { len: m.len, myScore: m.score[side], oppScore: m.score[1 - side], crawford: m.crawford, cube: m.cube, owner } : { len: 0, cube: m.cube, owner };
   }
-  return { key, swap, apply, steps, next, without, expand, finals, targets, won, die, newMatch, canDouble, settle, info };
+  // kayıtlı pozisyondan (o: soru kaydı) oyunu kurar. motor: kayıt double diyen motorun gözünden (take/pass kararı).
+  // Döner: { m, b, dice, phase }; m.score ve owner insana göre [motor, insan]
+  function resume(o, motor) {
+    const x = o.x, s = x.score, c = x.cube || { v: 1, owner: -1 }, m = newMatch(s ? s.len : 0), side = motor ? 0 : 1;
+    if (s) { m.score[side] = s.len - s.me; m.score[1 - side] = s.len - s.opp; m.crawford = !!s.craw; m.crawfordDone = !!s.post && !s.craw; }
+    m.cube = c.v; m.owner = c.owner === -1 ? -1 : c.owner === 1 ? side : 1 - side;
+    const b = (motor ? swap(x.b) : x.b).map(a => a.slice());
+    return { m, b, dice: o.k === 'move' ? x.dice.slice() : null, phase: o.k === 'move' ? 'move' : motor ? 'take' : 'roll' };
+  }
+  return { key, swap, apply, steps, next, without, expand, finals, targets, won, die, newMatch, canDouble, settle, info, resume };
 })();
