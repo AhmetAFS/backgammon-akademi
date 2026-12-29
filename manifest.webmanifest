@@ -3,8 +3,8 @@
  "short_name": "BG Akademi",
  "start_url": "./index.html",
  "display": "standalone",
- "background_color": "#3b2416",
- "theme_color": "#3b2416",
+ "background_color": "#151a21",
+ "theme_color": "#151a21",
  "lang": "tr",
  "icons": [
   {

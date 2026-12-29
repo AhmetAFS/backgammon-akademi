@@ -128,7 +128,7 @@ window.APP = {
   quiz(list, name) { const ids = [...new Set(list.map(o => this.addRec(o)).filter(Boolean))]; if (ids.length) startQuiz(name, ids, '#oyna'); return ids.length; }
 };
 function record(id, area, ok, loss) { S.att.push({ id, a: area, ok: ok ? 1 : 0, l: Math.round((loss || 0) * 10000) / 10000, t: Date.now() }); save(); }
-function bump(id, ok) { S.box[id] = ok ? Math.min(5, (S.box[id] || 0) + 1) : 0; save(); }
+function bump(id, ok) { AYAR.cal(ok ? 'dogru' : 'yanlis'); S.box[id] = ok ? Math.min(5, (S.box[id] || 0) + 1) : 0; save(); }
 
 function areaStats() {
   const st = {};
@@ -167,7 +167,11 @@ const QUIZ = {
 };
 
 /* ---------- görünümler ---------- */
-function setNav(h) { document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', h.startsWith(a.dataset.r))); }
+function setNav(h) { document.querySelectorAll('header [data-r]').forEach(a => { const on = a.dataset.r.split(' ').some(r => h.startsWith(r)); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); }
+const icon = p => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const ICON = { ders: '<path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5zM12 6.5v13"/>', sinav: '<path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H15"/><rect x="9" y="3" width="6" height="4" rx="1.2"/><path d="m8.8 14 2.2 2.2 4.2-4.6"/>', analiz: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>', gelisim: '<path d="M4 20h16M7 20v-5M12 20V9M17 20V5" stroke-width="2.4"/>', ok: '<path d="m9 5 7 7-7 7"/>' };
+// Çalış bölümünün sekmeleri
+const tabs = on => `<div class="seg tabs">${[['dersler', 'Dersler'], ['sinavlar', 'Sınavlar'], ['kaynak', 'Kaynaklar']].map(([k, t]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
 function route() {
   const h = (location.hash || '#program').slice(1);
   setNav(h); window.scrollTo(0, 0);
@@ -180,12 +184,12 @@ function route() {
   if (h === 'kaynak') return sources();
   if (h === 'analiz') return ANALIZ.view();
   if (h === 'oyna') return OYUN.view();
+  if (h === 'ayarlar') return AYAR.view();
   if (h === 'dersler') return lessons();
   return home();
 }
 function heroBoard() {
-  const x = D.cubeMoney.find(c => c.act === 'D' && c.take) || D.cubeMoney[0];
-  return `<div class="hero-board">${BG.render(x.b, { cube: { v: 64, pos: 'mid' }, label: 'Örnek küp pozisyonu' })}<div class="dice" id="hdice"></div></div>`;
+  return `<div class="hero-board">${BG.render(BG.START, { cube: { v: 64, pos: 'mid' }, label: 'Başlangıç pozisyonu' })}<div class="dice" id="hdice"></div></div>`;
 }
 /* ---------- günlük çalışma ---------- */
 // bugünkü setin durumu: S.day = { d: gün, t: başlangıç, ids }; çözülenler cevap kaydından anlaşılır
@@ -216,28 +220,21 @@ function bindDaily() {
   };
 }
 function home() {
-  const w = weakAreas().slice(0, 3), st = areaStats(), total = S.att.length;
-  const done = LESSONS.filter(l => S.done[l.id]).length;
-  const card = dailyCard(); // çalışmaya başlamış kullanıcıda en üstte
-  main().innerHTML = `${total ? `<section class="wrap">${card}</section>` : ''}
-<section class="hero"><div class="wrap hero-in"><div class="hero-txt">
-<h1>Backgammon turnuva akademisi</h1>
-<p class="lead">Oyunu bilen ve turnuvada sonuç almak isteyen oyuncu için sistematik program. Küp ve hamle sorularının cevapları GNU Backgammon motoruyla 3-ply hesaplandı.</p>
-<div class="row"><a class="btn pri" href="#sinav-tani">Başlangıç değerlendirmesi</a><a class="btn" href="#dersler">Derslere başla</a><a class="btn" href="#oyna">Motora karşı oyna</a><a class="btn" href="#analiz">Pozisyon analizi</a></div>
-<div class="stats"><div><b>${done}/${LESSONS.length}</b><span>ders</span></div><div><b>${total}</b><span>cevap</span></div><div><b>${w.length ? esc(AREAS[w[0][0]][0]) : '—'}</b><span>en zayıf alan</span></div></div>
-</div>${heroBoard()}</div></section>
-<section class="wrap">
-${total ? '' : card}
-<h2>Çalışma programı</h2>
-<p class="muted">Sıra Magriel, Robertie, Woolsey ve Trice'ın kitaplarındaki ilerleyişe dayanır: önce dil ve kurallar, sonra açılış ve oyun planları, ardından pip sayma ve küp; en sonda maç skoru.</p>
-<ol class="prog">${LESSONS.map(l => `<li class="${S.done[l.id] ? 'ok' : ''}"><a href="#ders-${l.id}"><span class="no">${l.no}</span><span><b>${esc(l.t)}</b><small>${esc(l.s)}</small></span></a></li>`).join('')}</ol>
-${w.length ? `<h2>Gelişim alanların</h2><div class="cards">${w.map(([a, s]) => `<div class="card"><h3>${esc(AREAS[a][0])}</h3><p>Doğruluk ${pct(s.acc)} · ${s.avg != null && a !== 'pip' && a !== 'kuram' ? 'ortalama kayıp ' + mE(s.avg) + ' mEMG' : s.n + ' cevap'}</p><div class="row"><button class="btn sm pri" data-rev="${a}">Tekrar seti</button><a class="btn sm" href="#ders-${AREAS[a][1]}">Dersi aç</a></div></div>`).join('')}</div>` : ''}
-</section>`;
-  BG.roll($('#hdice'), [6, 4]);
+  const w = weakAreas().slice(0, 3), total = S.att.length, ad = AYAR.get().ad;
+  const done = LESSONS.filter(l => S.done[l.id]).length, nx = LESSONS.find(l => !S.done[l.id]), sc = OYUN.score();
+  const tile = (h, i, t, s) => `<a class="tile" href="#${h}">${icon(ICON[i])}<span><b>${t}</b><small>${s}</small></span></a>`;
+  main().innerHTML = `<section class="wrap"><div class="hi"><a class="av big" href="#ayarlar" style="text-decoration:none" aria-label="Ayarlar ve takma ad">${AYAR.harf()}</a><div><h1>${ad ? 'Merhaba, ' + ad : 'Hoş geldin'}</h1><p>${ad ? new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }) : '<a href="#ayarlar">Takma adını ekle, renklerini seç</a>'}</p></div></div>
+<div class="homeg"><div class="card playc">${heroBoard()}<div class="row"><div><h2>${sc ? 'Maçın sürüyor' : 'Motora karşı oyna'}</h2><p class="muted">${sc ? `${AYAR.sen()} ${sc[0]} – ${sc[1]} Motor` : 'Dört seviye, küp ve maç saati'}</p></div><a class="btn pri" href="#oyna">${sc ? 'Devam et' : 'Maça başla'}</a></div></div>
+<div class="side">${dailyCard()}<div class="tiles">${nx ? tile('ders-' + nx.id, 'ders', 'Sıradaki ders', `${done}/${LESSONS.length} · ${esc(nx.t)}`) : tile('dersler', 'ders', 'Dersler', 'Hepsi bitti ✓')}${total ? tile('sinavlar', 'sinav', 'Sınavlar', `${total} cevap verdin`) : tile('sinav-tani', 'sinav', 'Seviyeni ölç', '18 soruluk başlangıç sınavı')}${tile('analiz', 'analiz', 'Pozisyon analizi', 'Kur, çözümle, oyna')}${tile('gelisim', 'gelisim', 'Gelişim', w.length ? 'En zayıf: ' + esc(AREAS[w[0][0]][0]) : 'Grafik ve raporlar')}</div></div></div>
+${w.length ? `<h2>${AYAR.hey('Bunları çalışmalısın')}</h2><div class="cards">${w.map(([a, s]) => `<div class="card"><h3>${esc(AREAS[a][0])}</h3><p>Doğruluk ${pct(s.acc)} · ${s.avg != null && a !== 'pip' && a !== 'kuram' ? 'ortalama kayıp ' + mE(s.avg) + ' mEMG' : s.n + ' cevap'}</p><div class="row"><button class="btn sm pri" data-rev="${a}">Tekrar seti</button><a class="btn sm" href="#ders-${AREAS[a][1]}">Dersi aç</a></div></div>`).join('')}</div>` : ''}
+<h2>Dersler</h2><ol class="prog">${LESSONS.map(lessonLi).join('')}</ol>
+<p class="small muted">Küp ve hamle sorularının cevapları GNU Backgammon motoruyla hesaplandı.</p></section>`;
+  BG.roll($('#hdice'), [6, 4], true);
   bindRev(); bindDaily();
 }
+const lessonLi = l => `<li class="${S.done[l.id] ? 'ok' : ''}"><a href="#ders-${l.id}"><span class="no">${l.no}</span><span><b>${esc(l.t)}</b><small>${esc(l.s)}</small></span></a></li>`;
 function lessons() {
-  main().innerHTML = `<section class="wrap"><h1>Dersler</h1><ol class="prog">${LESSONS.map(l => `<li class="${S.done[l.id] ? 'ok' : ''}"><a href="#ders-${l.id}"><span class="no">${l.no}</span><span><b>${esc(l.t)}</b><small>${esc(l.s)}</small></span></a></li>`).join('')}</ol></section>`;
+  main().innerHTML = `<section class="wrap">${tabs('dersler')}<h1>Dersler</h1><p class="lead">Sıra Magriel, Robertie, Woolsey ve Trice'ın kitaplarındaki ilerleyişe dayanır: önce dil ve kurallar, sonra açılış ve oyun planları, ardından pip sayma ve küp; en sonda maç skoru.</p><ol class="prog">${LESSONS.map(lessonLi).join('')}</ol></section>`;
 }
 function vids(k) { const v = VIDEOS[k]; return v ? `<h3>Videolar</h3><ul class="vids">${v.map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join('')}</ul><p class="muted small">Bağlantılar ve başlıklar arama sonuçlarından eşleştirildi; içerik sahiplerine aittir.</p>` : ''; }
 function lesson(id) {
@@ -310,9 +307,10 @@ function metTables() {
 <tr><td class="name"><b>1a post-Cr.</b></td>${rr.map(b => `<td>${(takePoint(1, b, true) * 100).toFixed(0)}</td>`).join('')}</tr></tbody></table></div>`;
   return met + tp;
 }
+const QGROUP = { 'Küp kararları': ['kup-para', 'kup-mac', 'yaris', 'hizli'], 'Hamle': ['hamle', 'acilis', 'cevap', 'toplama'], 'Genel': ['tani', 'pip', 'kuram', 'kendi'] };
 function quizzes() {
-  const st = areaStats();
-  main().innerHTML = `<section class="wrap"><h1>Sınavlar</h1><p class="lead">Her cevap kaydedilir; yanlışlar tekrar setine girer.</p><div class="cards">${Object.entries(QUIZ).map(([k, q]) => `<div class="card"><h3>${esc(q.t)}</h3><p>${esc(q.s)}</p><a class="btn sm pri" href="#sinav-${k}">Başla</a>${q.alt ? ` <a class="btn sm" href="#sinav-${q.alt[0]}">${q.alt[1]}</a>` : ''}</div>`).join('')}</div>
+  const one = k => { const q = QUIZ[k]; return `<div class="qzw"><a class="qz" href="#sinav-${k}"><span><b>${esc(q.t)}</b><small>${esc(q.s)}</small></span>${icon(ICON.ok)}</a>${q.alt ? `<a class="alt" href="#sinav-${q.alt[0]}">Daha zoru: ${q.alt[1]}</a>` : ''}</div>`; };
+  main().innerHTML = `<section class="wrap">${tabs('sinavlar')}<h1>Sınavlar</h1><p class="lead">Her cevap kaydedilir; yanlışlar tekrar setine girer.</p>${Object.entries(QGROUP).map(([g, l]) => `<h2>${g}</h2><div class="qzs">${l.map(one).join('')}</div>`).join('')}
 <h2>Hamle sınavı: temaya göre</h2><div class="row wrapr">${Object.keys(THEME).map(t => `<a class="btn sm" href="#sinav-hamle-${t}">${THEME[t]}</a>`).join('')}</div></section>`;
 }
 /* ---------- yedek ---------- */
@@ -329,7 +327,7 @@ function bindBackup() {
   const say = t => { $('#bkm').textContent = t; };
   $('#bks').onclick = async () => {
     const d = new Date(), p = n => String(n).padStart(2, '0'), name = `bg-akademi-yedek-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
-    say(await APP.giveFile(new File([YEDEK.pack(localData(), Date.now())], name, { type: 'application/json' }), 'Yedek'));
+    say(await APP.giveFile(new File([YEDEK.pack({ ...localData(), ayar: AYAR.kayitli() ? AYAR.get() : undefined }, Date.now())], name, { type: 'application/json' }), 'Yedek'));
   };
   $('#bkl').onclick = () => $('#bkf').click();
   $('#bkf').onchange = async () => {
@@ -341,15 +339,16 @@ function bindBackup() {
     const { data, added } = YEDEK.merge(localData(), d), old = [KEY, OWNKEY].map(k => [k, localStorage.getItem(k)]), s = { ...S, att: data.att, box: data.box, done: data.done };
     try { localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(OWNKEY, JSON.stringify(data.own)); OYUN.setHistory(data.hist); }
     catch (e) { old.forEach(([k, v]) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (x) { } }); return say('Yedek kaydedilemedi: tarayıcının depolama alanı dolu ya da kapalı. Kayıtların değişmedi.'); }
+    const ayar = d.ayar && !AYAR.kayitli(); if (ayar) AYAR.yukle(d.ayar); // bu cihazda ayar yapılmışsa ona dokunulmaz
     S = s; OWN = data.own; ITEMS = allItems(); BYID = {}; ITEMS.forEach(x => BYID[x.id] = x);
-    const l = [[added.att, 'cevap'], [added.done, 'ders'], [added.own, 'soru'], [added.hist, 'maç']].filter(x => x[0]).map(x => x.join(' '));
+    const l = [[added.att, 'cevap'], [added.done, 'ders'], [added.own, 'soru'], [added.hist, 'maç']].filter(x => x[0]).map(x => x.join(' ')); if (ayar) l.push('ayarlar');
     if (location.hash === '#gelisim') progress(l.length ? 'Yedek yüklendi. Eklenen: ' + l.join(', ') + '.' : 'Yedekteki kayıtların hepsi bu cihazda zaten var.');
   };
 }
 function progress(msg) {
   const st = areaStats(), w = weakAreas();
   const wrong = S.att.filter(a => !a.ok).slice(-30).reverse();
-  main().innerHTML = `<section class="wrap"><h1>Gelişim</h1>
+  main().innerHTML = `<section class="wrap"><h1>${AYAR.hey('İşte gelişimin')}</h1>
 <p class="lead">${S.att.length ? `Toplam ${S.att.length} cevap. Kayıplar karar başına normalize equity'nin bin katı (mEMG) olarak gösterilir.` : 'Henüz cevap yok. Başlangıç değerlendirmesiyle başla.'}</p>
 ${S.att.length ? '' : '<a class="btn pri" href="#sinav-tani">Başlangıç değerlendirmesi</a>'}
 <div class="bars">${Object.entries(AREAS).filter(([a]) => st[a].n).map(([a, [n]]) => { const s = st[a]; return `<div class="bar"><span class="bl">${esc(n)}</span><span class="bt"><i style="width:${(s.acc * 100).toFixed(0)}%" class="${s.acc < .6 ? 'lo' : s.acc < .8 ? 'mid' : 'hi'}"></i></span><span class="bv">${pct(s.acc)} · ${s.n}${a !== 'pip' && a !== 'kuram' ? ' · ' + mE(s.avg) + ' mEMG' : ''}</span></div>`; }).join('')}</div>
@@ -358,7 +357,7 @@ ${S.att.length ? `<div class="row"><button class="btn pri" data-rev="mix">Karı�
 ${GELISIM.html(OYUN.history())}${GELISIM.report(OYUN.history(), AREAS)}
 ${wrong.length ? `<h2>Hata kaydı</h2><ul class="errs">${wrong.map(r => `<li><span>${esc(AREAS[r.a]?.[0] || r.a)}</span><span>${r.l ? mE(r.l) + ' mEMG' : ''}</span><button class="btn sm" data-one="${r.id}">Yeniden çöz</button></li>`).join('')}</ul>` : ''}
 ${S.att.length ? '<p class="small"><button class="btn sm ghost" id="reset">Kayıtları sıfırla</button></p>' : ''}
-<div class="card"><h2 style="margin-top:0">Yedek ve taşıma</h2><p>Cevapların, biten derslerin, kendi soruların ve maç sonuçların bu cihazda saklanır. Başka cihaza taşımak için burada yedek al, dosyayı o cihaza gönder ve orada yükle. Yükleme mevcut kayıtları silmez, birleştirir. Yarım kalan maç yedeğe girmez.</p>
+<div class="card"><h2 style="margin-top:0">Yedek ve taşıma</h2><p>Cevapların, biten derslerin, kendi soruların, maç sonuçların ve ayarların bu cihazda saklanır. Başka cihaza taşımak için burada yedek al, dosyayı o cihaza gönder ve orada yükle. Yükleme mevcut kayıtları silmez, birleştirir. Yarım kalan maç yedeğe girmez.</p>
 <div class="row"><button class="btn pri" id="bks">Yedek al</button><button class="btn" id="bkl">Yedek yükle</button><input type="file" id="bkf" accept=".json,application/json" aria-label="Yedek dosyası" hidden></div><p class="small" id="bkm" role="status">${esc(msg || '')}</p></div></section>`;
   bindRev(); bindBackup(); GELISIM.mount(OYUN.history());
   document.querySelectorAll('[data-one]').forEach(b => b.onclick = () => startQuiz('Yeniden çöz', [b.dataset.one], '#gelisim'));
@@ -373,7 +372,7 @@ function bindRev() {
     startQuiz('Tekrar seti: ' + (a === 'mix' ? 'karışık' : AREAS[a][0]), ids, '#gelisim');
   });
 }
-const FILES = ['index.html', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
+const FILES = ['index.html', 'ayar.js', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
 async function bindDownload() {
   const b = $('#dl'); if (!b) return;
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { }
@@ -393,7 +392,7 @@ async function bindDownload() {
   };
 }
 function sources() {
-  main().innerHTML = `<section class="wrap"><h1>Kaynaklar</h1><p class="lead">Müfredat ve formüllerin dayandığı kitaplar, makaleler ve motor.</p><ul class="src">${BOOKS.map(b => `<li><b>${esc(b[0])}</b> · ${b[3] ? `<a href="${b[3]}" target="_blank" rel="noopener">${esc(b[1])}</a>` : esc(b[1])}<br><span class="muted">${esc(b[2])}</span></li>`).join('')}</ul>
+  main().innerHTML = `<section class="wrap">${tabs('kaynak')}<h1>Kaynaklar</h1><p class="lead">Müfredat ve formüllerin dayandığı kitaplar, makaleler ve motor.</p><ul class="src">${BOOKS.map(b => `<li><b>${esc(b[0])}</b> · ${b[3] ? `<a href="${b[3]}" target="_blank" rel="noopener">${esc(b[1])}</a>` : esc(b[1])}<br><span class="muted">${esc(b[2])}</span></li>`).join('')}</ul>
 <h2>Motor ve doğruluk</h2><p>${esc(D.meta.note)} Küp kararları GNU Backgammon'ın cubeful 3-ply değerlendirmesi (Jacoby ve beaver kapalı), maç skoru soruları Kazaross-XG2 tablosuyla hesaplandı. Seçilen pozisyonlarda doğru ile yanlış karar arasındaki fark en az 0,025 (yarışta 0,015) equity olacak şekilde filtrelendi; yine de 3-ply bir değerlendirmedir, rollout değildir.</p>
 <h2>İndir ve internetsiz kullan</h2><p>Uygulamanın tamamı (dersler, sınavlar, motora karşı oyun, gelişim kaydı ve GNU Backgammon analiz motoru) tek bir zip dosyası olarak indirilebilir. Bilgisayarda zip'i açıp <b>index.html</b> dosyasını açman yeterli; internet gerekmez. Telefona uygulama olarak kurmak için klasörün HTTPS ile yayınlanması gerekir (ör. kendi web alanın). İnternetsiz sürümde YouTube bağlantıları, fotoğraftan tanıma ve Claude'a soru sorma çalışmaz; gelişim kaydı tarayıcıya ayrı tutulur.</p><div class="row"><button class="btn pri" id="dl" hidden>Uygulamayı indir (zip)</button><span class="small muted" id="dls"></span></div>
 <h2>Lisans</h2><p class="small">Analiz motoru GNU Backgammon 1.07'nin değerlendirme çekirdeğidir (GPLv3, © GNU Backgammon yazarları); sinir ağı ağırlıkları ve bir taraflı toplama veritabanı aynı dağıtımdandır. İki taraflı toplama veritabanı boyutu nedeniyle eklenmedi; çok az taşlı toplama pozisyonlarında masaüstü gnubg ile küçük farklar olabilir.</p>
@@ -416,7 +415,7 @@ function bindNext() { $('#nx').onclick = () => { Q.i++; step(); }; $('#nx').focu
 function finish() {
   const n = Q.res.length, ok = Q.res.filter(r => r.ok).length, eqr = Q.res.filter(r => r.area !== 'pip' && r.area !== 'kuram'), avg = eqr.length ? eqr.reduce((a, r) => a + r.loss, 0) / eqr.length : null;
   const byA = {}; Q.res.forEach(r => { (byA[r.area] = byA[r.area] || [0, 0])[0]++; byA[r.area][1] += r.ok; });
-  main().innerHTML = `<section class="wrap"><h1>Sonuç</h1><div class="stats big"><div><b>${ok}/${n}</b><span>doğru karar</span></div>${avg != null ? `<div><b>${mE(avg)}</b><span>mEMG / karar</span></div>` : ''}</div>
+  main().innerHTML = `<section class="wrap"><h1>${AYAR.hey('İşte sonucun')}</h1><div class="stats big"><div><b>${ok}/${n}</b><span>doğru karar</span></div>${avg != null ? `<div><b>${mE(avg)}</b><span>mEMG / karar</span></div>` : ''}</div>
 <div class="bars">${Object.entries(byA).map(([a, [t, o]]) => `<div class="bar"><span class="bl">${esc(AREAS[a]?.[0] || a)}</span><span class="bt"><i style="width:${(o / t * 100).toFixed(0)}%" class="${o / t < .6 ? 'lo' : o / t < .8 ? 'mid' : 'hi'}"></i></span><span class="bv">${o}/${t}</span></div>`).join('')}</div>
 ${Q.daily ? '<p>Bugünkü setin bitti. Yanlış bildiklerin yarın, doğru bildiklerin giderek uzayan aralıklarla yeniden gelir.</p>' : ''}
 <div class="row"><a class="btn pri" href="#gelisim">Gelişim alanlarını gör</a><a class="btn" href="${Q.back}">Geri dön</a></div></section>`;

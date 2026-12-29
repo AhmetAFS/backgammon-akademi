@@ -7,6 +7,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 - Başka yerde oynanan maçların .mat dosyasından değerlendirilmesi ve hata türü raporu
 - Biten maçı hamle hamle izleme, hatanın ölçülebilen nedenleri
 - Aynı motorla pozisyon analizi, skora göre küp tablosu; kurulan pozisyondan motora karşı oynama
+- Kişisel ayarlar: takma ad, açık/koyu tema, vurgu rengi, tahta ve taş renkleri, düğme görünümü, sesler, canlandırma hızı
 
 ## Çalıştırma
 
@@ -27,6 +28,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 | `calisma.js` | Günlük çalışma: tekrar takvimi ve soru seçimi |
 | `yedek.js` | Gelişim yedeği: dosya denetimi ve birleştirme |
 | `analiz.js` | Pozisyon analizi ve motorun yüklenmesi |
+| `ayar.js` | Kişisel ayarlar: takma ad, renkler, tahta, düğmeler, sesler |
 | `board.js` | Tahta, zar ve küp çizimi |
 | `engine.js`, `engine-bin.js` | GNU Backgammon motoru (WebAssembly) ve JS sarmalayıcısı |
 | `content.js`, `data.js` | Ders içeriği ve soru pozisyonları |
@@ -35,7 +37,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 
 ## Test
 
-Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi, `test/calisma.html` günlük çalışmayı, `test/gelisim.html` gelişim grafiği ile hata raporunun hesaplarını, `test/mac.html` .mat dosyası yazma ve okumayı, `test/neden.html` hata nedeni hesaplarını, `test/toplama.html` taş toplama sorularını sınar.
+Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi, `test/calisma.html` günlük çalışmayı, `test/gelisim.html` gelişim grafiği ile hata raporunun hesaplarını, `test/mac.html` .mat dosyası yazma ve okumayı, `test/neden.html` hata nedeni hesaplarını, `test/toplama.html` taş toplama sorularını, `test/ayar.html` ayarları ve renklerin okunurluğunu sınar.
 
 ## Lisans
 

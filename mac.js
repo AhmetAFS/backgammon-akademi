@@ -22,8 +22,9 @@ const MAC = (() => {
     const p = n => String(n).padStart(2, '0'), d = new Date(h.t), W = 38;
     const out = ['; [Site "Backgammon turnuva akademisi"]', `; [EventDate "${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}"]`, '', ` ${h.len} point match`, ''];
     const opp = (h.ext || 'Motor').replace(/[:;\s]+/g, ' ').trim() || 'Rakip';
+    const me = typeof AYAR === 'undefined' ? 'Sen' : AYAR.sen(); // takma ad :; içeremez
     h.log.forEach((g, i) => {
-      out.push(` Game ${i + 1}`, ` ${`${opp} : ${g.s[0]}`.padEnd(W + 4)} Sen : ${g.s[1]}`);
+      out.push(` Game ${i + 1}`, ` ${`${opp} : ${g.s[0]}`.padEnd(W + 4)} ${me} : ${g.s[1]}`);
       const rows = []; let cube = 1;
       const put = (side, t, win) => { let r = rows[rows.length - 1]; if (!r || side === 0 || r[1]) rows.push(r = ['', '', win]); r[side] = t; };
       g.a.forEach(x => {

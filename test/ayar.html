@@ -1,0 +1,31 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Ayar testleri</title><meta name="theme-color" content="#fff">
+<pre id="o"></pre><div id="main"></div>
+<script>localStorage.setItem('bgAkademi.ayar.v1', JSON.stringify({ ad: '<b>Usta</b>; :Can', tahta: 'yok', renk: 'constructor', tas: 'bordo', ses: 500, zar: false }));</script>
+<script src="../ayar.js"></script><script src="../board.js"></script><script src="../engine.js"></script><script src="../oyun-kural.js"></script><script src="../mac.js"></script><script src="../yedek.js"></script>
+<script>
+let bad = 0; const L = [], t = (n, ok, x) => { if (!ok) bad++; L.push((ok ? 'tamam ' : 'HATA  ') + n + (ok ? '' : ' -> ' + JSON.stringify(x))); };
+const a = AYAR.get();
+t('ad temizlenir', a.ad === 'bUstab Can', a.ad);
+t('bilinmeyen seçimler varsayılana döner', a.tahta === 'ceviz' && a.renk === 'mavi' && a.ses === 60, a);
+t('geçerli seçimler korunur', a.tas === 'bordo' && a.zar === false, a);
+AYAR.set('ad', 'İpek Ölçü'); t('Türkçe ad ve hitap', AYAR.sen() === 'İpek Ölçü' && AYAR.harf() === 'İ' && AYAR.hey('İlk maç') === 'İpek Ölçü, ilk maç', [AYAR.sen(), AYAR.hey('İlk maç')]);
+AYAR.set('ad', '  '); t('boş ad: Sen', AYAR.sen() === 'Sen' && AYAR.hey('Maç özetin') === 'Maç özetin', AYAR.sen());
+AYAR.set('ad', 'x'.repeat(50)); t('ad en çok 20 harf', AYAR.sen().length === 20, AYAR.sen());
+AYAR.set('tahta', 'lacivert'); let h = BG.render(BG.START); t('tahta rengi çizime geçer', h.includes('#dfe5ee') && !h.includes('#1f5a43'), 0);
+t('numaralar açık', />24<\/text>/.test(h), 0); AYAR.set('numara', false); t('numaralar kapanır', !/>24<\/text>/.test(BG.render(BG.START)), 0);
+AYAR.set('tema', 'koyu'); t('koyu tema', document.documentElement.dataset.theme === 'dark', 0); AYAR.set('tema', 'oto'); t('otomatik tema', !document.documentElement.dataset.theme, 0);
+t('kaydedilir', JSON.parse(localStorage.getItem('bgAkademi.ayar.v1')).tahta === 'lacivert', 0);
+const d = YEDEK.parse(YEDEK.pack({ att: [], box: {}, done: {}, own: [], hist: [], ayar: AYAR.get() }, 1e12), { areas: {}, themes: {}, acts: {}, lessons: [] });
+t('yedekte ayarlar var', d && d.ayar && d.ayar.tahta === 'lacivert', d);
+// karşıtlık: yazı ile zemin en az 4,5
+const lum = c => { const v = [1, 3, 5].map(i => parseInt((c.length === 4 ? '#' + [...c.slice(1)].map(x => x + x).join('') : c).slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+const cr = (x, y) => { const [p, q] = [lum(x), lum(y)].sort((m, n) => n - m); return (p + .05) / (q + .05); };
+// renk farkı (OKLab): yalnız parlaklık değil, renk tonu da sayılır
+const lab = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4), l = Math.cbrt(.4122 * r + .5363 * g + .0815 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b); return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s]; };
+const dE = (x, y) => Math.hypot(...lab(x).map((v, i) => v - lab(y)[i]));
+for (const k of ['ceviz', 'mese', 'lacivert', 'zumrut', 'kirmizi', 'gece']) { AYAR.set('tahta', k); const T = AYAR.tahta(); t('numara okunur: ' + k, Math.min(...T.fr.map(f => cr(f, T.no))) >= 4.5, T.fr.map(f => cr(f, T.no).toFixed(1)));
+  t('haneler ayırt edilir: ' + k, Math.min(dE(T.a[0], T.b[0]), dE(T.fe, T.a[0]), dE(T.fe, T.b[0])) >= .12, [dE(T.a[0], T.b[0]), dE(T.fe, T.a[0]), dE(T.fe, T.b[0])].map(x => x.toFixed(2)));
+  for (const s of ['fildisi', 'kirmizi', 'lacivert', 'bordo', 'yesil']) { AYAR.set('tas', s); const C = AYAR.taslar(); if (k === 'ceviz') { t('taşlar ayrılır: ' + s, cr(C.l[1], C.d[1]) >= 4, cr(C.l[1], C.d[1])); t('taş yazısı: ' + s, cr(C.l[1], C.l[5]) >= 4.5 && cr(C.d[1], C.d[5]) >= 4.5, 0); } } }
+localStorage.removeItem('bgAkademi.ayar.v1');
+document.getElementById('o').textContent = L.join('\n') + '\n' + (bad ? bad + ' HATA' : 'TÜM TESTLER GEÇTİ');
+</script>

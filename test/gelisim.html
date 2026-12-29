@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><meta charset="utf-8"><title>Gelişim grafiği testi</title>
 <body><h1>Gelişim grafiği testi</h1><pre id="out">Çalışıyor…</pre>
-<script src="../gelisim.js"></script>
+<script src="../ayar.js"></script><script src="../gelisim.js"></script>
 <script>
 try {
   const out = []; let bad = 0; const ok = (n, v) => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n); }, eq = (a, b) => Math.abs(a - b) < 1e-9;

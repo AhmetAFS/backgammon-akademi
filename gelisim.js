@@ -59,10 +59,10 @@ ${old ? `<p class="small muted">Eski sürümde oynanan ${old} maç, hamle ve kü
   }
   function report(hist, areas) {
     const n = hist.filter(h => h.by).length; if (!hist.length) return '';
-    if (n < NEED) return `<h2>Maçlarda nerede kaybediyorsun?</h2><p class="muted">Bu rapor, yeni sürümde biten ya da yüklediğin ${NEED} maçtan sonra açılır (şu an ${n}).</p>`;
+    if (n < NEED) return `<h2>${AYAR.hey('Maçlarda nerede kaybediyorsun?')}</h2><p class="muted">Bu rapor, yeni sürümde biten ya da yüklediğin ${NEED} maçtan sonra açılır (şu an ${n}).</p>`;
     const tot = totals(hist), sum = tot.reduce((s, x) => s + x[2], 0); if (!sum) return '';
     const name = k => CUBE[k] ? CUBE[k][0] : areas[k] ? areas[k][0] : k, top = tot[0], tips = tilt(tot), pc = x => '%' + Math.round(x * 100);
-    return `<h2>Maçlarda nerede kaybediyorsun?</h2><p>Son ${Math.min(n, LAST)} maçta toplam kaybının ${pc(top[2] / sum)} kadarı <b>${name(top[0])}</b> kararlarından geldi (${top[1]} karar, ${top[3]} hata).</p>${tips.map(t => `<p><b>${t}</b></p>`).join('')}
+    return `<h2>${AYAR.hey('Maçlarda nerede kaybediyorsun?')}</h2><p>Son ${Math.min(n, LAST)} maçta toplam kaybının ${pc(top[2] / sum)} kadarı <b>${name(top[0])}</b> kararlarından geldi (${top[1]} karar, ${top[3]} hata).</p>${tips.map(t => `<p><b>${t}</b></p>`).join('')}
 <div class="bars">${tot.filter(x => x[2] > 0).map(([k, c, l]) => `<div class="bar"><span class="bl">${name(k)}</span><span class="bt"><i class="gshare" style="width:${(l / tot[0][2] * 100).toFixed(0)}%"></i></span><span class="bv">${pc(l / sum)} · ${c} karar · ${mE(l / c)} mEMG</span></div>`).join('')}</div>
 <p class="small muted">Yüzde: toplam kayıptaki payı. mEMG: o türde karar başına kayıp. Az kararlı türlerde sayı kolay oynar.</p>
 <div class="row wrapr">${[...new Map(tot.slice(0, 3).filter(x => x[3]).map(([k]) => [CUBE[k] ? CUBE[k][1] : k, CUBE[k] ? (CUBE[k][1] === 'kupD' ? 'Double kararları' : 'Take kararları') : name(k)])).entries()].filter(([a]) => areas[a]).map(([a, t]) => `<button class="btn sm" data-rev="${a}">Çalış: ${t}</button>`).join('')}</div>`;

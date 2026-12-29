@@ -10,7 +10,7 @@ const YEDEK = (() => {
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const ID = /^(cm|cx|r|h|o|t|p|u|a|b)\d{1,6}$/;
 
-  function pack(d, when) { return JSON.stringify({ app: APPID, v: VER, t: when, att: d.att, box: d.box, done: d.done, own: d.own, hist: d.hist }); }
+  function pack(d, when) { return JSON.stringify({ app: APPID, v: VER, t: when, att: d.att, box: d.box, done: d.done, own: d.own, hist: d.hist, ayar: d.ayar }); }
 
   /* ---------- denetim: dosyadan yalnızca beklenen biçimdeki alanlar alınır ---------- */
   const probs = p => Array.isArray(p) && p.length === 5 && p.every(x => num(x, -.01, 1.01)) ? p.slice() : null;
@@ -69,7 +69,8 @@ const YEDEK = (() => {
     const done = {}; k.lessons.forEach(l => { if (has(obj(d.done), l) && d.done[l]) done[l] = 1; });
     const hist = arr(d.hist).map(obj).filter(h => time(h.t) && int(h.len, 0, 64) && int(h.level, 0, 3) && int(h.me, 0, 1e6) && int(h.op, 0, 1e6) && int(h.n, 0, 1e6) && num(h.loss, 0, 1e6))
       .map(h => histClean(h, k));
-    return { att, box, done, own, hist };
+    const r = { att, box, done, own, hist }; if (d.ayar && typeof d.ayar === 'object') r.ayar = d.ayar; // değerleri AYAR.temizle denetler
+    return r;
   }
 
   /* ---------- birleştirme: hiçbir yerel kayıt silinmez, aynı kayıt iki kez eklenmez ---------- */

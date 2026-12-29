@@ -8,6 +8,9 @@ const OYUN = (() => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const KEY = 'bgAkademi.oyun.v1', TUTOR = 2, ALL = 4000, TOP = 10, KEEP = 20; // maç başına saklanan hata, hatası saklanan maç sayısı
   // ply: motorun derinliği; noise: hamle ve küp değerlerine eklenen rastgele sapma (equity)
+  // oyuncu kartları: solda kullanıcı (açık taşlar), sağda rakip (koyu taşlar)
+  const disc = (k, t) => { const c = AYAR.taslar()[k]; return `<i class="av ${k}" aria-hidden="true" style="font-style:normal;background:radial-gradient(circle at 38% 32%,${c.slice(0, 3)});color:${c[5]};border-color:${c[3]}">${esc(t)}</i>`; };
+  const card = (k, name, sub, score, turn) => `<div class="pl ${k === 'd' ? 'r' : ''} ${turn ? 'turn' : ''}">${disc(k, k === 'l' ? AYAR.harf() : name[0].toLocaleUpperCase('tr'))}<div><b>${esc(name)}</b><span>${sub}</span></div><strong>${score}</strong></div>`;
   const LEVELS = [
     { t: 'Başlangıç', s: 'sık hata yapar', ply: 0, noise: .12 }, { t: 'Orta', s: 'arada hata yapar', ply: 0, noise: .045 },
     { t: 'İleri', s: '0-ply, bilerek hata yapmaz', ply: 0, noise: 0 }, { t: 'Usta', s: '2-ply, en güçlü', ply: 2, noise: 0 }];
@@ -82,7 +85,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     if (s.phase === 'move') begin();
     save(); window.scrollTo(0, 0); if (location.hash === '#oyna') view(); else location.hash = '#oyna';
   }
-  const busy = () => !!P.G && !P.G.pr && P.G.phase !== 'over'; // sürmekte olan maç var
+  const busy = () => !!P.G && !P.G.pr && P.G.phase !== 'over', score = () => busy() ? [P.G.m.score[1], P.G.m.score[0]] : null; // sürmekte olan maç var
   function leave() { const t = G.pr.t; P.G = null; save(); if (t) showMatch(t); else location.hash = '#analiz'; }
   function practiceEnd() {
     actions([{ t: 'Baştan dene', pri: 1, f: () => practice(G.pr) }, { t: G.pr.t ? 'Maç özetine dön' : 'Analize dön', f: leave }], G.note);
@@ -90,12 +93,12 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   function endGame(side, mult, how) {
     if (G.pr) {
       G.phase = 'pend'; G.dice = null;
-      G.note = `${side ? 'Oyunu kazandın' : 'Oyunu motor kazandı'}${how || MULT[mult]}: ${G.m.cube * mult} puan. Alıştırma bitti, maç geçmişine yazılmaz.`; return;
+      G.note = `${side ? AYAR.hey('Oyunu kazandın') : 'Oyunu motor kazandı'}${how || MULT[mult]}: ${G.m.cube * mult} puan. Alıştırma bitti, maç geçmişine yazılmaz.`; return;
     }
     const pts = G.m.cube * mult, over = K.settle(G.m, side, mult);
     G.phase = over ? 'over' : 'end'; G.dice = null;
-    G.note = `${side ? 'Oyunu kazandın' : 'Oyunu motor kazandı'}${how || MULT[mult]}: ${pts} puan.${over ? (side ? ' Maç senin!' : ' Maçı motor aldı.') : G.m.crawford ? ' Sıradaki oyun Crawford: küp kullanılmaz.' : ''}`;
-    if (over) G.t = finish();
+    G.note = `${side ? AYAR.hey('Oyunu kazandın') : 'Oyunu motor kazandı'}${how || MULT[mult]}: ${pts} puan.${over ? (side ? ' Maç senin, tebrikler!' : ' Maçı motor aldı.') : G.m.crawford ? ' Sıradaki oyun Crawford: küp kullanılmaz.' : ''}`;
+    AYAR.cal(side ? 'kazan' : 'kaybet'); if (over) G.t = finish();
   }
   const result = () => ({ t: Date.now(), len: G.m.len, level: G.level, me: G.m.score[1], op: G.m.score[0], n: G.n, loss: G.loss, ...(G.s || {}), errs: G.errs.slice(0, TOP), ...(G.by ? { by: G.by } : {}), ...(G.log ? { log: G.log } : {}), ...(G.mode ? { mode: G.mode } : {}), ...(G.clk ? { tl: Math.ceil(G.clk.left / 1000) } : {}), ...(G.to ? { to: 1 } : {}), ...(G.pq && G.pq.n ? { pn: G.pq.n, pk: G.pq.ok } : {}) });
   const trim = l => l.map((h, i) => { if (!(h.errs || h.log) || i >= l.length - KEEP) return h; const c = { ...h }; delete c.errs; delete c.log; return c; });
@@ -159,7 +162,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     }
     if (can) cubeFeed(G.b, 1, dbl ? 'D' : 'ND');
     if (dbl) {
-      rec('1D');
+      rec('1D'); AYAR.cal('kup');
       const L = LEVELS[G.level], c = E.cube(G.b, L.ply, K.info(G.m, 1));
       if (c.dt + noise(L) / 2 <= c.dp) { rec('0T'); G.m.cube *= 2; G.m.owner = 0; turn(); G.note = `Motor take dedi. Küp ${G.m.cube}, motorda.`; }
       else { rec('0P'); endGame(1, 1, ' (motor pass dedi)'); return go(r); }
@@ -177,7 +180,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     if (sel != null && !n.some(s => s.f === sel)) sel = null;
     const T = sel == null ? null : K.targets(G.b, G.left, sel);
     const step = p => {
-      if (T && T.has(p - 1)) T.get(p - 1).forEach(s => { G.undo.push({ b: G.b, left: G.left }); G.b = K.apply(G.b, s.f, s.t); G.left = K.without(G.left, s.d); });
+      if (T && T.has(p - 1)) T.get(p - 1).forEach(s => { G.undo.push({ b: G.b, left: G.left }); const bar = G.b[0][24]; G.b = K.apply(G.b, s.f, s.t); G.left = K.without(G.left, s.d); AYAR.cal(G.b[0][24] > bar ? 'kir' : 'tas'); });
       sel = null; go(r);
     };
     draw(n, T, p => {
@@ -203,12 +206,12 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
       if (K.canDouble(G.m, 0) && !G.asked) {
         actions([], 'Motor düşünüyor…'); await wait(30); if (!alive(r)) return;
         const c = E.cube(me, L.ply, inf);
-        if (c.cd !== 15 && Math.min(c.dt, c.dp) - c.nd + noise(L) / 2 > 1e-5) { rec('0D'); G.phase = 'take'; turn(); return go(r); }
+        if (c.cd !== 15 && Math.min(c.dt, c.dp) - c.nd + noise(L) / 2 > 1e-5) { rec('0D'); AYAR.cal('kup'); G.phase = 'take'; turn(); return go(r); }
       }
       G.dice = [K.die(), K.die()]; G.asked = false; save(); draw();
     }
     actions([], `${G.note ? G.note + ' ' : ''}Motor ${G.dice.join('-')} attı.`);
-    await wait(1100); if (!alive(r)) return;
+    await wait(Math.max(400, 1100 * AYAR.hiz())); if (!alive(r)) return;
     const list = E.moves(me, G.dice[0], G.dice[1], L.ply, inf, L.noise ? 60 : 1);
     if (list.length) {
       const c = L.noise ? list.map(x => [x.eq + noise(L), x]).sort((a, b) => b[0] - a[0])[0][1] : list[0];
@@ -333,9 +336,9 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
       return `<div class="reveal ${c}"><h3>${t}${z.loss >= .005 ? ` (−${mE(z.loss)} mEMG)` : ''}</h3>${mv ? `<p>Sen <b>${esc(z.me.m)}</b> (${eqf(z.me.eq)})${z.loss >= .0005 ? `, motorun tercihi <b>${esc(z.best.m)}</b> (${eqf(z.best.eq)})` : ''}.</p>` : `<p>Küp kararın: <b>${z.nm}</b>. Motor: <b>${esc(z.txt)}</b> (No double ${eqf(z.c.nd)}, Double/Take ${eqf(z.c.dt)}, Double/Pass ${eqf(z.c.dp)}).</p>`}${z.why || ''}</div>`;
     };
     async function show(n, anim) {
-      const q = S[n], w = ++tok, on = () => alive(r) && w === tok, m = q.m, who = q.me ? 'Sen' : rival, mv = q.k.length > 1, txt = q.k.slice(3); i = n;
+      const q = S[n], w = ++tok, on = () => alive(r) && w === tok, m = q.m, who = q.me ? AYAR.sen() : rival, mv = q.k.length > 1, txt = q.k.slice(3); i = n;
       const o = { label: 'Maç tahtası', side: q.me ? 1 : 0, cube: { v: m.cube === 1 && m.owner === -1 ? 64 : m.cube, pos: m.owner === 1 ? 'me' : m.owner === 0 ? 'opp' : 'mid' } };
-      $('#gi').innerHTML = `<div><b>Sen ${m.score[1]}</b><span>${BG.pip(q.b[1])} pip</span></div><div class="mid"><span>${q.no}. oyun${m.crawford ? ' · <b>Crawford</b>' : ''}</span><span>${n + 1} / ${S.length}</span></div><div class="r"><b>${esc(rival)} ${m.score[0]}</b><span>${BG.pip(q.b[0])} pip</span></div>`;
+      $('#gi').innerHTML = `${card('l', AYAR.sen(), BG.pip(q.b[1]) + ' pip', m.score[1], q.me)}<div class="mid"><span>${q.no}. oyun${m.crawford ? ' · <b>Crawford</b>' : ''}</span><span>${n + 1} / ${S.length}</span></div>${card('d', rival, BG.pip(q.b[0]) + ' pip', m.score[0], !q.me)}`;
       const old = $('#gb'), host = old.cloneNode(false); old.replaceWith(host); // yarım kalan canlandırma eski düğümde biter
       host.innerHTML = BG.render(q.b, o);
       const d = $('#gd'); d.className = 'dice ' + (q.me ? 'onb' : 'onl'); d.innerHTML = ''; if (mv) BG.roll(d, [+q.k[0], +q.k[1]]);
@@ -426,7 +429,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   let shown = '', feedShown = null;
   function draw(n, T, pick) {
     const m = G.m;
-    $('#gi').innerHTML = `<div><b>Sen ${m.score[1]}</b><span>${G.mode && G.phase !== 'over' ? 'pip gizli' : BG.pip(G.b[1]) + ' pip'}</span></div><div class="mid">${G.clk ? '<b class="clk" id="gk" role="timer"></b><span id="gkd"></span>' : ''}<span>${m.len ? m.len + ' puanlık maç' : 'Para oyunu'}${m.crawford ? ' · <b>Crawford</b>' : ''}</span><span>${LEVELS[G.level].t} · ${G.pr ? 'alıştırma' : G.games + '. oyun'}</span></div><div class="r"><b>Motor ${m.score[0]}</b><span>${G.mode && G.phase !== 'over' ? 'pip gizli' : BG.pip(G.b[0]) + ' pip'}</span></div>`;
+    $('#gi').innerHTML = `${card('l', AYAR.sen(), G.mode && G.phase !== 'over' ? 'pip gizli' : BG.pip(G.b[1]) + ' pip', m.score[1], ['roll', 'move', 'take'].includes(G.phase))}<div class="mid">${G.clk ? '<b class="clk" id="gk" role="timer"></b><span id="gkd"></span>' : ''}<span>${m.len ? m.len + ' puanlık maç' : 'Para oyunu'}${m.crawford ? ' · <b>Crawford</b>' : ''}</span><span>${LEVELS[G.level].t} · ${G.pr ? 'alıştırma' : G.games + '. oyun'}</span></div>${card('d', 'Motor', G.mode && G.phase !== 'over' ? 'pip gizli' : BG.pip(G.b[0]) + ' pip', m.score[0], G.phase === 'cpu')}`;
     drawClock();
     const o = look(); o.hl = []; o.hit = [];
     if (T) { o.hl.push({ p: sel + 1 }); [...T.keys()].forEach(t => { if (t >= 0) o.hl.push({ p: t + 1, c: '#6ee7a0' }); o.hit.push({ p: t + 1, l: t < 0 ? 'Dışarı topla' : `${t + 1} numaralı haneye oyna` }); }); }
@@ -455,7 +458,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   /* ---------- maç özeti ---------- */
   function report(host, h) {
     const l = h.errs || [], tile = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`, rival = h.ext ? 'rakip' : 'motor', avg = (n, x) => n ? mE(x / n) : '—';
-    host.innerHTML = `<h2>Maç özeti</h2>${h.n ? `<div class="stats big">${tile(`${h.me}–${h.op}`, h.to ? 'süre bitti, maç motorun' : 'sen – ' + rival)}${tile(avg(h.n, h.loss), `mEMG / karar (${h.n} karar)`)}${h.mn != null ? tile(avg(h.mn, h.ml), `hamle (${h.mn})`) + tile(avg(h.cn, h.cl), `küp (${h.cn})`) : ''}${h.tl != null && !h.to ? tile(mmss(h.tl * 1000), 'kalan süre') : ''}${h.pn ? tile(`${h.pk}/${h.pn}`, 'pip sayımı') : ''}</div>
+    host.innerHTML = `<h2>${AYAR.hey('İşte maç özetin')}</h2>${h.n ? `<div class="stats big">${tile(`${h.me}–${h.op}`, h.to ? 'süre bitti, maç motorun' : `${AYAR.get().ad || 'sen'} – ${rival}`)}${tile(avg(h.n, h.loss), `mEMG / karar (${h.n} karar)`)}${h.mn != null ? tile(avg(h.mn, h.ml), `hamle (${h.mn})`) + tile(avg(h.cn, h.cl), `küp (${h.cn})`) : ''}${h.tl != null && !h.to ? tile(mmss(h.tl * 1000), 'kalan süre') : ''}${h.pn ? tile(`${h.pk}/${h.pn}`, 'pip sayımı') : ''}</div>
 <p class="muted small">Karar başına ortalama kayıp; küçük olan iyidir. Zorunlu hamleler ve açık "double yok" kararları sayılmaz. Değerlendirme ${TUTOR}-ply.</p>` : '<p>Bu maçta değerlendirilen karar yok.</p>'}
 ${l.length ? `<div class="row"><button class="btn pri" id="gz">Hatalarımdan sınav (${l.length} soru)</button><span class="small muted" id="gzt" role="status"></span></div><p class="small muted">Sorular Kendi pozisyonlarım'a eklenir, cevapların Gelişim sayfasına işlenir.</p><h3>En büyük hataların</h3>${errList(l)}` : h.n ? '<p>Bu maç için saklanan hata yok (yalnızca 20 mEMG ve üstü saklanır).</p>' : ''}
 ${h.log ? '<h3>Maçı izle</h3><p class="small muted">Bütün maçı hamle hamle izle; her kararının yanında motorun tercihi ve kaybın görünür.</p><div class="row"><button class="btn pri" id="grp">Baştan sona izle</button></div><h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün hamlelerini .mat dosyası olarak al; GNU Backgammon\'da Dosya > Aç ile açıp daha derin analiz yapabilirsin.</p><div class="row"><button class="btn" id="gmat">Maç dosyasını al</button><span class="small muted" id="gmatt" role="status"></span></div>' : ''}`;
@@ -496,5 +499,5 @@ ${h.log ? '<h3>Maçı izle</h3><p class="small muted">Bütün maçı hamle hamle
   // yedek için maç sonuçları; kaydedilemezse hata verir ve eski liste kalır
   const history = () => P.hist;
   function setHistory(h) { h = trim(h); localStorage.setItem(KEY, JSON.stringify(Object.assign({}, P, { hist: h }))); P.hist = h; }
-  return { view, history, setHistory, practice, busy };
+  return { view, history, setHistory, practice, busy, score };
 })();
