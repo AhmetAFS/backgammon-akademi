@@ -103,6 +103,8 @@ window.APP = {
     const g = gammonTP(x.p); return `${pct(g.live)}–${pct(g.dead)}${x.p[1] >= .01 ? ' (gammonlar dahil)' : ''}`;
   },
   themeOf,
+  // oyun arası maç kazanma şansı; m: KURAL maç durumu
+  mwc: (m, side) => M(m.len - m.score[side], m.len - m.score[1 - side], m.crawfordDone),
   // analiz/oyun sonucunu soru kaydına çevirir; skor ve küp konumu yalnızca varsayılandan farklıysa yazılır
   toOwn(r) {
     if (!r || (r.kind === 'cube' && r.c.cd === 15)) return null;

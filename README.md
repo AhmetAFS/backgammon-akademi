@@ -3,7 +3,7 @@
 Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çalışır, kurulum gerektirmez.
 
 - Dersler, sınavlar, günlük çalışma ve gelişim kaydı
-- GNU Backgammon motoruna karşı maç: küp, Crawford, dört seviye, hata değerlendirmesi ve maç saatli turnuva modu
+- GNU Backgammon motoruna karşı maç: küp, Crawford, dört seviye, hata değerlendirmesi, oyunu verme ve maç saatli turnuva modu
 - Başka yerde oynanan maçların .mat dosyasından değerlendirilmesi ve hata türü raporu
 - Biten maçı hamle hamle izleme, hatanın ölçülebilen nedenleri
 - Aynı motorla pozisyon analizi, skora göre küp tablosu; kurulan pozisyondan motora karşı oynama

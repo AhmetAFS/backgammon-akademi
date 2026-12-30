@@ -20,7 +20,7 @@ const OYUN = (() => {
   let P = { G: null, hist: [], set: { len: 5, level: 2, tutor: true, mode: 0, pp: 120, dl: 12 } };
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.set) P = Object.assign(P, x, { set: Object.assign({}, P.set, x.set) }); } catch (e) { }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
-  let run = 0, sel = null, E = null;
+  let run = 0, sel = null, E = null, tap = { p: -1, t: 0 }; // tap: tahtada son dokunulan hane
   let G = P.G; // sürmekte olan maç
   const alive = r => r === run && location.hash === '#oyna';
 
@@ -179,16 +179,19 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     }
     if (sel != null && !n.some(s => s.f === sel)) sel = null;
     const T = sel == null ? null : K.targets(G.b, G.left, sel);
-    const step = p => {
-      if (T && T.has(p - 1)) T.get(p - 1).forEach(s => { G.undo.push({ b: G.b, left: G.left }); const bar = G.b[0][24]; G.b = K.apply(G.b, s.f, s.t); G.left = K.without(G.left, s.d); AYAR.cal(G.b[0][24] > bar ? 'kir' : 'tas'); });
+    const step = (p, X = T) => {
+      if (X && X.has(p - 1)) X.get(p - 1).forEach(s => { G.undo.push({ b: G.b, left: G.left }); const bar = G.b[0][24]; G.b = K.apply(G.b, s.f, s.t); G.left = K.without(G.left, s.d); AYAR.cal(G.b[0][24] > bar ? 'kir' : 'tas'); });
       sel = null; go(r);
     };
     draw(n, T, p => {
-      if (T && T.has(p - 1)) return step(p);
+      if (T && T.has(p - 1)) { tap.p = -1; return step(p); }
+      // aynı taşa art arda iki dokunuş: toplanabiliyorsa dışarı alınır
+      const now = performance.now(), twice = tap.p === p && now - tap.t < 600, X = twice ? K.targets(G.b, G.left, p - 1) : null; tap = { p, t: now };
+      if (X && X.has(-1)) { tap.p = -1; return step(0, X); }
       sel = sel === p - 1 ? null : p - 1; humanMove(r);
     });
     const off = T && T.has(-1) ? [{ t: 'Dışarı topla', pri: 1, f: () => step(0) }] : [];
-    actions(off.concat(back), `${G.note && !started ? G.note + ' ' : ''}Kalan zar: ${G.left.join(' · ')}. ${sel == null ? (G.b[1][24] ? 'Önce bardaki taşı gir.' : 'Oynayacağın taşı seç.') : 'Yeşil hanelerden birini seç.'}`);
+    actions(off.concat(back), `${G.note && !started ? G.note + ' ' : ''}Kalan zar: ${G.left.join(' · ')}. ${sel == null ? (G.b[1][24] ? 'Önce bardaki taşı gir.' : n.some(s => s.t < 0) ? 'Oynayacağın taşı seç; toplamak için taşa çift dokun.' : 'Oynayacağın taşı seç.') : off.length && T.size === 1 ? 'Toplamak için aynı taşa yeniden dokun ya da düğmeye bas.' : 'Yeşil hanelerden birini seç.'}`);
   }
   async function confirm(r) {
     if (!clock(r, false)) return;
@@ -238,6 +241,25 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
       go(r);
     };
     actions([{ t: 'Take', pri: 1, f: () => act(true) }, { t: 'Pass', f: () => act(false) }], `Motor double dedi: küp ${G.m.cube * 2} olacak. Pass dersen ${G.m.cube} puan kaybedersin.`);
+  }
+  // oyunu verme: motor, konumuna göre hak ettiği en az puanı ister; onaylanırsa oyun biter, sıradaki oyuna geçilir
+  const canResign = () => !G.pr && !G.ask && (G.phase === 'roll' || G.phase === 'move');
+  async function resign() {
+    if (!E || !canResign()) return;
+    const r = ++run; sel = null; if (!clock(r, false)) return; // süren değerlendirme durur, vazgeçilirse kaldığı yerden sürer
+    draw(); $('#gr').hidden = true; actions([], 'Motor teklifini değerlendiriyor…'); await wait(30); if (!alive(r)) return;
+    const b = G.phase === 'move' ? G.b0 : G.b, opt = c => Math.max(c.nd, Math.min(c.dt, c.dp));
+    const l = G.phase === 'move' ? E.moves(b, G.dice[0], G.dice[1], TUTOR, K.info(G.m, 1), 1) : [];
+    let eq, win; // motorun beklentisi, senin kazanma şansın
+    if (l.length) { eq = -l[0].eq; win = l[0].p[0]; }
+    else if (G.phase === 'move') { const c = E.cube(K.swap(b), TUTOR, K.info(G.m, 0)); eq = opt(c); win = 1 - c.p[0]; }
+    else { const c = E.cube(b, TUTOR, K.info(G.m, 1)); eq = -opt(c); win = c.p[0]; }
+    const k = K.resign(eq, G.m, 0, b, APP.mwc), pts = G.m.cube * k, last = G.m.len && G.m.score[0] + pts >= G.m.len;
+    if (!clock(r, true)) return;
+    actions([{ t: 'Evet, oyunu ver', pri: 1, f: () => {
+      if (!clock(r, false)) return;
+      G.b = b; G.undo = []; G.feed = ''; endGame(0, k, ` (oyunu verdin${k > 1 ? ',' + MULT[k].replace(/[()]/g, '') : ''})`); go(r);
+    } }, { t: 'Vazgeç', f: () => go(r) }], `Oyunu verirsen motor ${pts} puan alır${k > 1 ? ` (${MULT[k].replace(/[ ()]/g, '')}; konumu daha azını kabul etmeyecek kadar iyi)` : ''}.${last ? ' Bu, maçı da kaybettirir.' : ''}${G.mode ? '' : ` Kazanma şansın %${(win * 100).toFixed(win < .1 ? 1 : 0).replace('.', ',')}.`}`);
   }
   function gameEnd(r) { actions([{ t: 'Sonraki oyun', pri: 1, f: () => { newGame(); go(r); } }], G.note); }
   function matchEnd() {
@@ -325,7 +347,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     window.scrollTo(0, 0);
     $('#main').innerHTML = `<section class="wrap play"><p class="crumb"><button class="link" id="rb">← Maç özeti</button></p><h1 class="sr">Maçı izle</h1><div class="gbar" id="gi"></div>
 <div class="qboard"><div id="gb"></div><div class="dice" id="gd"></div></div>
-<div class="gact"><p id="gm" role="status" aria-live="polite">Motor hazırlanıyor…</p><div class="row wrapr"><button class="btn" id="rp">‹ Geri</button><button class="btn pri" id="rn">İleri ›</button><button class="btn" id="re">Sonraki hatam</button><label>Oyun <select id="rg">${h.log.map((g, k) => `<option value="${k + 1}">${k + 1}. oyun (${g.s[1]}–${g.s[0]})</option>`).join('')}</select></label></div></div>
+<div class="gact"><p id="gm" role="status" aria-live="polite">Motor hazırlanıyor…</p><div class="row wrapr"><button class="btn" id="rp">‹ Geri</button><button class="btn pri" id="rn">İleri ›</button><button class="btn" id="re">Sonraki hatam</button><label>Oyun <select id="rg">${h.log.map((g, k) => g.a.length ? `<option value="${k + 1}">${k + 1}. oyun (${g.s[1]}–${g.s[0]})</option>` : '').join('')}</select></label></div></div>
 <div id="gf"></div><p class="small muted">Klavyede sol ve sağ ok tuşları da çalışır. Değerlendirme ${TUTOR}-ply.</p></section>`;
     $('#rb').onclick = () => showMatch(h.t);
     try { E = await ANALIZ.engine(); } catch (e) { if (alive(r)) $('#gm').textContent = 'Motor yüklenemedi. Sayfayı yenileyip tekrar dene.'; return; }
@@ -342,7 +364,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
       const old = $('#gb'), host = old.cloneNode(false); old.replaceWith(host); // yarım kalan canlandırma eski düğümde biter
       host.innerHTML = BG.render(q.b, o);
       const d = $('#gd'); d.className = 'dice ' + (q.me ? 'onb' : 'onl'); d.innerHTML = ''; if (mv) BG.roll(d, [+q.k[0], +q.k[1]]);
-      const g = h.log[q.no], e = q.last ? ` Oyun bitti: ${g ? `${g.s[1]}–${g.s[0]}` : `${h.me}–${h.op}`}.` : '';
+      const g = h.log[q.no], e = q.last ? `${gave(q, g ? g.s : [h.op, h.me])} Oyun bitti: ${g ? `${g.s[1]}–${g.s[0]}` : `${h.me}–${h.op}`}.` : '';
       $('#gm').textContent = (mv ? `${who} ${q.k[0]}-${q.k[1]}: ${txt || 'oynayamadı'}.` : `${who} ${NM[q.k]}.`) + e;
       $('#rg').value = q.no; $('#rp').disabled = !n; $('#rn').disabled = n === S.length - 1; $('#gf').innerHTML = '';
       if (mv && txt && anim) BG.animate(host, q.b, txt, o); else if (mv && txt) host.innerHTML = BG.render(after(q), o);
@@ -360,6 +382,8 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
       for (const z of l) if (z.loss >= .02 && z.why == null) { await wait(20); if (!on()) return; z.why = why(APP.toOwn(z.err), z.err.mine); put(); }
     }
     const after = q => { const y = MAC.play(q.me ? q.b : K.swap(q.b), q.k); return q.me ? y : K.swap(y); };
+    // skor değiştiği halde taşlar bitmediyse ve pass yoksa oyun verilmiştir
+    const gave = (q, s) => { const w = s[0] - q.m.score[0], y = q.k.length > 1 ? after(q) : q.b; return q.k === 'P' || K.won(y) || K.won(K.swap(y)) ? '' : w > 0 ? ' Oyunu verdin.' : s[1] > q.m.score[1] ? ` ${rival} oyunu verdi.` : ''; };
     const go2 = d => { const n = i + d; if (n >= 0 && n < S.length) show(n, d > 0); };
     $('#rn').onclick = () => go2(1); $('#rp').onclick = () => go2(-1);
     $('#rg').onchange = () => show(S.findIndex(q => q.no === +$('#rg').value), true);
@@ -417,7 +441,8 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
 <div class="qboard"><div id="gb"></div><div class="dice" id="gd"></div></div>
 <div class="gact"><p id="gm" role="status" aria-live="polite"></p><div class="row" id="ga"></div></div>
 <div id="gf"></div><div id="ge"></div>
-<div class="row end"><button class="btn sm ghost" id="gq">${G.pr ? 'Alıştırmayı bitir' : 'Maçı bırak'}</button></div></section>`;
+<div class="row end"><button class="btn sm" id="gr" hidden>Oyunu ver</button><button class="btn sm ghost" id="gq">${G.pr ? 'Alıştırmayı bitir' : 'Maçı bırak'}</button></div></section>`;
+    $('#gr').onclick = resign;
     if (G.pr) $('#gq').onclick = leave; else
     $('#gq').onclick = () => {
       $('#gq').outerHTML = `<span id="gq">${G.m.len ? 'Maç silinecek, emin misin?' : 'Yarım kalan oyun sayılmaz; biten oyunların sonucu kaydedilir.'} <button class="btn sm" id="gy">Evet, bırak</button> <button class="btn sm ghost" id="gx">Vazgeç</button></span>`;
@@ -430,7 +455,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   function draw(n, T, pick) {
     const m = G.m;
     $('#gi').innerHTML = `${card('l', AYAR.sen(), G.mode && G.phase !== 'over' ? 'pip gizli' : BG.pip(G.b[1]) + ' pip', m.score[1], ['roll', 'move', 'take'].includes(G.phase))}<div class="mid">${G.clk ? '<b class="clk" id="gk" role="timer"></b><span id="gkd"></span>' : ''}<span>${m.len ? m.len + ' puanlık maç' : 'Para oyunu'}${m.crawford ? ' · <b>Crawford</b>' : ''}</span><span>${LEVELS[G.level].t} · ${G.pr ? 'alıştırma' : G.games + '. oyun'}</span></div>${card('d', 'Motor', G.mode && G.phase !== 'over' ? 'pip gizli' : BG.pip(G.b[0]) + ' pip', m.score[0], G.phase === 'cpu')}`;
-    drawClock();
+    drawClock(); $('#gr').hidden = !canResign();
     const o = look(); o.hl = []; o.hit = [];
     if (T) { o.hl.push({ p: sel + 1 }); [...T.keys()].forEach(t => { if (t >= 0) o.hl.push({ p: t + 1, c: '#6ee7a0' }); o.hit.push({ p: t + 1, l: t < 0 ? 'Dışarı topla' : `${t + 1} numaralı haneye oyna` }); }); }
     if (n) [...new Set(n.map(s => s.f + 1))].forEach(p => { if (!o.hit.some(h => h.p === p)) o.hit.push({ p, l: p === 25 ? 'Bardaki taşı seç' : `${p} numaralı haneden oyna` }); });
@@ -457,13 +482,13 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
 
   /* ---------- maç özeti ---------- */
   function report(host, h) {
-    const l = h.errs || [], tile = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`, rival = h.ext ? 'rakip' : 'motor', avg = (n, x) => n ? mE(x / n) : '—';
+    const l = h.errs || [], lg = !!h.log && h.log.some(g => g.a.length), tile = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`, rival = h.ext ? 'rakip' : 'motor', avg = (n, x) => n ? mE(x / n) : '—';
     host.innerHTML = `<h2>${AYAR.hey('İşte maç özetin')}</h2>${h.n ? `<div class="stats big">${tile(`${h.me}–${h.op}`, h.to ? 'süre bitti, maç motorun' : `${AYAR.get().ad || 'sen'} – ${rival}`)}${tile(avg(h.n, h.loss), `mEMG / karar (${h.n} karar)`)}${h.mn != null ? tile(avg(h.mn, h.ml), `hamle (${h.mn})`) + tile(avg(h.cn, h.cl), `küp (${h.cn})`) : ''}${h.tl != null && !h.to ? tile(mmss(h.tl * 1000), 'kalan süre') : ''}${h.pn ? tile(`${h.pk}/${h.pn}`, 'pip sayımı') : ''}</div>
 <p class="muted small">Karar başına ortalama kayıp; küçük olan iyidir. Zorunlu hamleler ve açık "double yok" kararları sayılmaz. Değerlendirme ${TUTOR}-ply.</p>` : '<p>Bu maçta değerlendirilen karar yok.</p>'}
 ${l.length ? `<div class="row"><button class="btn pri" id="gz">Hatalarımdan sınav (${l.length} soru)</button><span class="small muted" id="gzt" role="status"></span></div><p class="small muted">Sorular Kendi pozisyonlarım'a eklenir, cevapların Gelişim sayfasına işlenir.</p><h3>En büyük hataların</h3>${errList(l)}` : h.n ? '<p>Bu maç için saklanan hata yok (yalnızca 20 mEMG ve üstü saklanır).</p>' : ''}
-${h.log ? '<h3>Maçı izle</h3><p class="small muted">Bütün maçı hamle hamle izle; her kararının yanında motorun tercihi ve kaybın görünür.</p><div class="row"><button class="btn pri" id="grp">Baştan sona izle</button></div><h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün hamlelerini .mat dosyası olarak al; GNU Backgammon\'da Dosya > Aç ile açıp daha derin analiz yapabilirsin.</p><div class="row"><button class="btn" id="gmat">Maç dosyasını al</button><span class="small muted" id="gmatt" role="status"></span></div>' : ''}`;
-    if (h.log) $('#grp').onclick = () => replay(h);
-    if (h.log) $('#gmat').onclick = async () => { $('#gmatt').textContent = await APP.giveFile(new File([MAC.format(h)], MAC.name(h), { type: 'text/plain' }), 'Maç dosyası'); };
+${lg ? '<h3>Maçı izle</h3><p class="small muted">Bütün maçı hamle hamle izle; her kararının yanında motorun tercihi ve kaybın görünür.</p><div class="row"><button class="btn pri" id="grp">Baştan sona izle</button></div><h3>Bilgisayarda incele</h3><p class="small muted">Maçın bütün hamlelerini .mat dosyası olarak al; GNU Backgammon\'da Dosya > Aç ile açıp daha derin analiz yapabilirsin.</p><div class="row"><button class="btn" id="gmat">Maç dosyasını al</button><span class="small muted" id="gmatt" role="status"></span></div>' : ''}`;
+    if (lg) $('#grp').onclick = () => replay(h);
+    if (lg) $('#gmat').onclick = async () => { $('#gmatt').textContent = await APP.giveFile(new File([MAC.format(h)], MAC.name(h), { type: 'text/plain' }), 'Maç dosyası'); };
     bindErrs(l, P.hist.includes(h) ? h : null);
     if ($('#gz')) $('#gz').onclick = () => { if (!APP.quiz(l.map(e => e.o), 'Maç hataların')) $('#gzt').textContent = 'Sorular kaydedilemedi: depolama alanı dolu ya da kapalı.'; };
   }

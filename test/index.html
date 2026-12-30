@@ -48,6 +48,16 @@
   K.settle(m, 0, 3); ok('4-4: ikinci Crawford yok', !m.crawford && m.score[0] === 4);
   ok('5: maç bitti', K.settle(m, 0, 1) === true);
 
+  // oyunu verme: istenen kat
+  const full = [z(), side({ 3: 15 })], part = [z(), side({ 3: 14 })], mm0 = K.newMatch(0), W5 = (a, b) => { const x = K.newMatch(5); x.score = [a, b]; return x; };
+  const T5 = [.5, .7, .75, .83, .85]; // yaklaşık: öndekinin kazanma şansı (fark 0..4)
+  const mwc = (x, s) => { if (x.score[s] >= x.len) return 1; if (x.score[1 - s] >= x.len) return 0; const d = x.score[s] - x.score[1 - s]; return d >= 0 ? T5[d] : 1 - T5[-d]; };
+  const rs = (eq, x, b = full) => K.resign(eq, x, 0, b, mwc);
+  ok('oyunu verme: para oyunu', rs(.4, mm0) === 1 && rs(1.01, mm0) === 1 && rs(1.3, mm0) === 2 && rs(2, mm0) === 2 && rs(2.4, mm0) === 3);
+  ok('oyunu verme: taş toplayan gammon olmaz', rs(2, mm0, part) === 1);
+  ok('oyunu verme: maçı bitiren puan yeter', rs(1.9, W5(4, 0)) === 1 && rs(2.9, W5(3, 0)) === 2);
+  const keep = W5(3, 2), cp = JSON.stringify(keep); rs(1.5, keep); ok('oyunu verme: maç durumu değişmez', JSON.stringify(keep) === cp);
+
   // kayıtlı hatadan oyunu geri kurma: kararın verildiği andaki maç bilgisi birebir dönmeli
   const pos = [BG.START[0].slice(), BG.START[1].map((v, i) => i === 5 ? v - 1 : i === 4 ? v + 1 : v)], ej = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const cases = [[0, 0, 0, 0, 1, -1], [5, 1, 3, 0, 2, 1], [5, 1, 3, 0, 2, 0], [5, 4, 2, 1, 1, -1], [5, 4, 2, 0, 1, -1], [7, 2, 6, 0, 4, 0]].map(([len, a, b, cr, cube, owner]) => ({ len, score: [a, b], crawford: !!cr, crawfordDone: !cr && !!len && Math.max(a, b) === len - 1, cube, owner }));

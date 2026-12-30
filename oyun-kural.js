@@ -90,6 +90,15 @@ const KURAL = (() => {
     else if (!m.crawfordDone && Math.max(...m.score) === m.len - 1) m.crawford = true;
     return false;
   }
+  // Oyunu veren tarafın en az kaç kat (1 normal, 2 gammon, 3 backgammon) vermesi gerekir? Kazanan, oynayarak beklediğinden azını kabul etmez.
+  // eq: kazanacak tarafın (side) normalize equity'si; b: [kazanan, veren]; mwc(m, side): oyun arası maç kazanma şansı
+  function resign(eq, m, side, b, mwc) {
+    if (sum(b[1]) < 15) return 1; // taş toplamış oyuncu gammon olmaz
+    const after = (s, k) => { const x = { ...m, score: m.score.slice() }; settle(x, s, k); return m.len ? mwc(x, side) : x.score[side] - x.score[1 - side]; };
+    const W = after(side, 1), L = after(1 - side, 1), val = k => (after(side, k) - (W + L) / 2) / ((W - L) / 2);
+    for (let k = 1; k < 3; k++) if (eq <= val(k) + .02 || (m.len && m.score[side] + m.cube * k >= m.len)) return k;
+    return 3;
+  }
   // motorun beklediği maç bilgisi, zar atacak tarafın gözünden
   function info(m, side) {
     const owner = m.owner === -1 ? -1 : m.owner === side ? 1 : 0;
@@ -104,5 +113,5 @@ const KURAL = (() => {
     const b = (motor ? swap(x.b) : x.b).map(a => a.slice());
     return { m, b, dice: o.k === 'move' ? x.dice.slice() : null, phase: o.k === 'move' ? 'move' : motor ? 'take' : 'roll' };
   }
-  return { key, swap, apply, steps, next, without, expand, finals, targets, won, die, newMatch, canDouble, settle, info, resume };
+  return { key, swap, apply, steps, next, without, expand, finals, targets, won, die, newMatch, canDouble, settle, resign, info, resume };
 })();
