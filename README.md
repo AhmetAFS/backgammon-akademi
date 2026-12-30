@@ -7,7 +7,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 - Başka yerde oynanan maçların .mat dosyasından değerlendirilmesi ve hata türü raporu
 - Biten maçı hamle hamle izleme, hatanın ölçülebilen nedenleri
 - Aynı motorla pozisyon analizi, skora göre küp tablosu; kurulan pozisyondan motora karşı oynama
-- Kişisel ayarlar: takma ad, açık/koyu tema, vurgu rengi, tahta ve taş renkleri, düğme görünümü, sesler, canlandırma hızı
+- Kişisel ayarlar: takma ad, açık/koyu tema, vurgu rengi, tahta ve taş renkleri, düğme görünümü, tek seçenekte otomatik oynama, sesler, canlandırma hızı
 
 ## Çalıştırma
 

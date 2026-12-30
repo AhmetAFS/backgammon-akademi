@@ -45,13 +45,14 @@ const KURAL = (() => {
   }
   const expand = d => d[0] === d[1] ? [d[0], d[0], d[0], d[0]] : d.slice();
   // atışın ulaşabildiği bütün son pozisyonlar
-  function finals(b, d) {
+  const finals = (b, d) => ends(b, expand(d));
+  function ends(b, left) {
     const res = new Map(), seen = new Set();
     (function go(x, dice) {
       const k = key(x) + '/' + dice.join(); if (seen.has(k)) return; seen.add(k);
       const n = next(x, dice); if (!n.length) { res.set(key(x), x); return; }
       n.forEach(s => go(apply(x, s.f, s.t), without(dice, s.d)));
-    })(b, expand(d));
+    })(b, left);
     return res;
   }
   // f'deki taşın gidebileceği haneler: Map(t -> adımlar). Farklı yollar farklı sonuç veriyorsa birleşik hamle sunulmaz.
@@ -68,6 +69,13 @@ const KURAL = (() => {
     })(b, dice, f, []);
     multi.forEach((v, t) => { if (v.ok && !single.has(t)) single.set(t, v.p); });
     return single;
+  }
+  // f'deki taş için seçim yoksa oynanacak hedef, varsa null. Seçim yok: taşın gidebileceği tek yer var ya da
+  // atışın tek sonucu var (o zaman en uzun yol; hangi sırayla oynandığı fark etmez)
+  function only(b, dice, f) {
+    const T = targets(b, dice, f); if (!T.size) return null;
+    if (T.size > 1 && ends(b, dice).size > 1) return null;
+    return [...T].sort((x, y) => y[1].length - x[1].length)[0][0];
   }
   // oynayan bütün taşlarını topladıysa kazanç katı: 1 normal, 2 gammon, 3 backgammon; oyun bitmediyse 0
   function won(b) {
@@ -113,5 +121,5 @@ const KURAL = (() => {
     const b = (motor ? swap(x.b) : x.b).map(a => a.slice());
     return { m, b, dice: o.k === 'move' ? x.dice.slice() : null, phase: o.k === 'move' ? 'move' : motor ? 'take' : 'roll' };
   }
-  return { key, swap, apply, steps, next, without, expand, finals, targets, won, die, newMatch, canDouble, settle, resign, info, resume };
+  return { key, swap, apply, steps, next, without, expand, finals, targets, only, won, die, newMatch, canDouble, settle, resign, info, resume };
 })();

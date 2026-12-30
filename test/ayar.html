@@ -1,12 +1,13 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Ayar testleri</title><meta name="theme-color" content="#fff">
 <pre id="o"></pre><div id="main"></div>
-<script>localStorage.setItem('bgAkademi.ayar.v1', JSON.stringify({ ad: '<b>Usta</b>; :Can', tahta: 'yok', renk: 'constructor', tas: 'bordo', ses: 500, zar: false }));</script>
+<script>localStorage.setItem('bgAkademi.ayar.v1', JSON.stringify({ ad: '<b>Usta</b>; :Can', tahta: 'yok', renk: 'constructor', tas: 'bordo', ses: 500, zar: false, otoOyna: 'evet' }));</script>
 <script src="../ayar.js"></script><script src="../board.js"></script><script src="../engine.js"></script><script src="../oyun-kural.js"></script><script src="../mac.js"></script><script src="../yedek.js"></script>
 <script>
 let bad = 0; const L = [], t = (n, ok, x) => { if (!ok) bad++; L.push((ok ? 'tamam ' : 'HATA  ') + n + (ok ? '' : ' -> ' + JSON.stringify(x))); };
 const a = AYAR.get();
 t('ad temizlenir', a.ad === 'bUstab Can', a.ad);
-t('bilinmeyen seçimler varsayılana döner', a.tahta === 'ceviz' && a.renk === 'mavi' && a.ses === 60, a);
+t('bilinmeyen seçimler varsayılana döner', a.tahta === 'ceviz' && a.renk === 'mavi' && a.ses === 60 && a.otoOyna === true, a);
+AYAR.set('otoOyna', false); t('otomatik oynama kapanır', AYAR.get().otoOyna === false, 0);
 t('geçerli seçimler korunur', a.tas === 'bordo' && a.zar === false, a);
 AYAR.set('ad', 'İpek Ölçü'); t('Türkçe ad ve hitap', AYAR.sen() === 'İpek Ölçü' && AYAR.harf() === 'İ' && AYAR.hey('İlk maç') === 'İpek Ölçü, ilk maç', [AYAR.sen(), AYAR.hey('İlk maç')]);
 AYAR.set('ad', '  '); t('boş ad: Sen', AYAR.sen() === 'Sen' && AYAR.hey('Maç özetin') === 'Maç özetin', AYAR.sen());

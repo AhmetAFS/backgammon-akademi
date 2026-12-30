@@ -20,7 +20,7 @@ const OYUN = (() => {
   let P = { G: null, hist: [], set: { len: 5, level: 2, tutor: true, mode: 0, pp: 120, dl: 12 } };
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.set) P = Object.assign(P, x, { set: Object.assign({}, P.set, x.set) }); } catch (e) { }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
-  let run = 0, sel = null, E = null, tap = { p: -1, t: 0 }; // tap: tahtada son dokunulan hane
+  let run = 0, sel = null, E = null, tap = { p: -1, t: 0 }, auto = { p: [], t: 0 }; // tap: tahtada son dokunulan hane; auto: son otomatik hamlenin haneleri
   let G = P.G; // sürmekte olan maç
   const alive = r => r === run && location.hash === '#oyna';
 
@@ -184,10 +184,16 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
       sel = null; go(r);
     };
     draw(n, T, p => {
+      // otomatik oynanan taşa çift dokunuşun ikincisi ya da hedefe alışkanlıkla dokunuş ikinci bir taşı oynatmasın
+      if (auto.p.includes(p) && performance.now() - auto.t < 500) return;
       if (T && T.has(p - 1)) { tap.p = -1; return step(p); }
       // aynı taşa art arda iki dokunuş: toplanabiliyorsa dışarı alınır
-      const now = performance.now(), twice = tap.p === p && now - tap.t < 600, X = twice ? K.targets(G.b, G.left, p - 1) : null; tap = { p, t: now };
+      const now = performance.now(), twice = (tap.p === p && now - tap.t < 600) || (sel === p - 1 && T && T.size === 1), X = twice ? K.targets(G.b, G.left, p - 1) : null; tap = { p, t: now };
       if (X && X.has(-1)) { tap.p = -1; return step(0, X); }
+      if (sel !== p - 1 && AYAR.get().otoOyna) {
+        const t = K.only(G.b, G.left, p - 1);
+        if (t != null) { auto = { p: [p, t + 1], t: now }; tap.p = -1; return step(t + 1, K.targets(G.b, G.left, p - 1)); }
+      }
       sel = sel === p - 1 ? null : p - 1; humanMove(r);
     });
     const off = T && T.has(-1) ? [{ t: 'Dışarı topla', pri: 1, f: () => step(0) }] : [];

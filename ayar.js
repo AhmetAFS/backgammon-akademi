@@ -12,7 +12,7 @@ const AYAR = (() => {
     yazi: { normal: 'Normal', buyuk: 'Büyük' },
     hiz: { yavas: 'Yavaş', normal: 'Normal', hizli: 'Hızlı', yok: 'Kapalı' }
   };
-  const VARS = { ad: '', tema: 'oto', renk: 'mavi', tahta: 'ceviz', tas: 'fildisi', sekil: 'yuvarlak', dugme: 'duz', menu: 'yazili', yazi: 'normal', hiz: 'normal', numara: true, zar: true, tasSes: true, cevapSes: true, titre: true, ses: 60 };
+  const VARS = { ad: '', tema: 'oto', renk: 'mavi', tahta: 'ceviz', tas: 'fildisi', sekil: 'yuvarlak', dugme: 'duz', menu: 'yazili', yazi: 'normal', hiz: 'normal', numara: true, zar: true, tasSes: true, cevapSes: true, titre: true, otoOyna: true, ses: 60 };
   // çerçeve, keçe, açık hane, koyu hane, kenar ve numara renkleri
   const TAHTA = {
     ceviz: { fr: ['#8a5a33', '#6b4124', '#4a2a15'], fe: '#1f5a43', a: ['#e9dcc0', '#cdb88f'], b: ['#7a2b23', '#5a1a15'], ed: '#2b1609', tr: '#3c2414', no: '#f3e6cf', wood: 1 },
@@ -35,7 +35,7 @@ const AYAR = (() => {
   function temizle(x) {
     const r = { ...VARS }; if (!x || typeof x !== 'object') return r;
     for (const k in SECIM) if (typeof x[k] === 'string' && Object.prototype.hasOwnProperty.call(SECIM[k], x[k])) r[k] = x[k];
-    for (const k of ['numara', 'zar', 'tasSes', 'cevapSes', 'titre']) if (typeof x[k] === 'boolean') r[k] = x[k];
+    for (const k of ['numara', 'zar', 'tasSes', 'cevapSes', 'titre', 'otoOyna']) if (typeof x[k] === 'boolean') r[k] = x[k];
     if (Number.isInteger(x.ses) && x.ses >= 0 && x.ses <= 100) r.ses = x.ses;
     r.ad = temizAd(x.ad); return r;
   }
@@ -103,6 +103,7 @@ const AYAR = (() => {
 <div class="card"><h2>Profil</h2><div class="who"><span class="av big" id="sav"></span><label>Takma adın<input id="sad" maxlength="20" autocomplete="nickname" placeholder="Örneğin: Usta" value="${A.ad}"></label></div><p class="small muted">Ana sayfada, maçlarda ve raporlarda bu ad kullanılır; maç dosyasına da yazılır. Yalnızca bu cihazda saklanır. Boş bırakırsan "Sen" yazar.</p></div>
 <div class="card"><h2>Görünüm</h2>${satir('tema')}${satir('renk', 'swatch')}${satir('sekil')}${satir('dugme')}<div class="row" aria-hidden="true"><span class="btn pri">Örnek düğme</span><span class="btn">İkinci düğme</span></div>${satir('menu')}${satir('yazi')}</div>
 <div class="card"><h2>Tahta</h2><div id="spv" class="spv"></div>${satir('tahta', 'boards')}${satir('tas', 'sets')}${anahtar('numara', 'Hane numaraları', 'Tahtanın kenarında 1–24 yazar')}</div>
+<div class="card"><h2>Oyun</h2>${anahtar('otoOyna', 'Tek seçenekte otomatik oyna', 'Seçtiğin taş yalnızca bir yere gidebiliyorsa hemen oynanır. Hamleyi onaylamadan önce geri alabilirsin.')}</div>
 <div class="card"><h2>Ses ve hareket</h2>${anahtar('zar', 'Zar sesi')}${anahtar('tasSes', 'Taş ve küp sesi')}${anahtar('cevapSes', 'Doğru, yanlış ve maç sonu sesleri')}
 <label class="vol"><b>Ses düzeyi</b><input type="range" id="ssv" min="0" max="100" step="5" value="${A.ses}"><output id="sso">${A.ses}</output></label>
 ${navigator.vibrate ? anahtar('titre', 'Titreşim', 'Zar atınca ve taş kırılınca') : ''}<div class="row"><button class="btn sm" id="ssd">Sesi dene</button></div><p class="small muted">Telefon sessizdeyse sesler duyulmayabilir.</p>${satir('hiz')}</div>
