@@ -11,6 +11,7 @@ const BG = (() => {
   const SET0 = { l: ['#fffdf6', '#efe6d2', '#c9b994', '#b7a57f', '#d8caa8', '#3b2416'], d: ['#5b5552', '#2a2624', '#0d0b0a', '#000', '#3a3532', '#f2e8d8'] };
   const TB = () => AY ? AY.tahta() : BOARD0, TS = () => AY ? AY.taslar() : SET0, play = s => { if (AY) AY.cal(s); };
   const still = () => AY ? AY.azHareket() : matchMedia('(prefers-reduced-motion: reduce)').matches, pace = () => AY ? AY.hiz() : 1;
+  const egim = () => AY && typeof B3 !== 'undefined' ? AY.egim() : 0; // 0: düz tahta
   function px(p) { // roller point 1..24 -> {x, top}
     if (p <= 6) return { x: 600 - 22.5 - (p - 1) * PW, top: false };
     if (p <= 12) return { x: 290 - 22.5 - (p - 7) * PW, top: false };
@@ -23,10 +24,11 @@ const BG = (() => {
   }
   function barSlot(me, i) { const k = Math.min(i, 3); return { x: 310, y: me ? 290 + R + k * 2 * R : 190 - R - k * 2 * R }; }
   // board in roller numbering: pts[p] = +n (mine) / -n (opponent's)
-  function toPts(b) {
+  // hava: taşı o an havada olan taraf (0 rakip, 1 ben); havadaki taş toplanmış sayılmaz
+  function toPts(b, hava) {
     const pts = new Array(26).fill(0);
     for (let i = 0; i < 24; i++) { if (b[1][i]) pts[i + 1] += b[1][i]; if (b[0][i]) pts[24 - i] -= b[0][i]; }
-    return { pts, myBar: b[1][24], opBar: b[0][24], myOff: 15 - b[1].reduce((a, c) => a + c, 0), opOff: 15 - b[0].reduce((a, c) => a + c, 0) };
+    return { pts, myBar: b[1][24], opBar: b[0][24], myOff: 15 - b[1].reduce((a, c) => a + c, 0) - (hava === 1), opOff: 15 - b[0].reduce((a, c) => a + c, 0) - (hava === 0) };
   }
   function defs(id) {
     const T = TB(), C = TS(), g3 = c => `<stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/>`, g2 = c => `<stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/>`;
@@ -47,7 +49,8 @@ const BG = (() => {
     return `<g class="ck" ${extra} transform="translate(${x} ${y})" filter="url(#sh${id})"><circle r="${R - 0.5}" fill="url(#${g})" stroke="${rim}" stroke-width="1.2"/><circle r="${R - 6}" fill="none" stroke="${c[4]}" stroke-width="1.6"/><circle r="${R - 9}" fill="none" stroke="${mine ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.08)'}" stroke-width="1"/></g>`;
   }
   function render(b, o = {}) {
-    const T = TB(), C = TS(), id = 'b' + (++uid), S = toPts(b), out = [], GF = o.lite || !T.wood ? '' : `filter="url(#grain${id})"`, FF = o.lite ? '' : `filter="url(#felt${id})"`;
+    const eg = egim(); if (eg) return B3.render(b, o, eg);
+    const T = TB(), C = TS(), id = 'b' + (++uid), S = toPts(b, o.hava), out = [], GF = o.lite || !T.wood ? '' : `filter="url(#grain${id})"`, FF = o.lite ? '' : `filter="url(#felt${id})"`;
     out.push(`<svg class="board" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label || 'Tavla tahtası'}" xmlns="${NS}">${defs(id)}`);
     out.push(`<rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="url(#frame${id})" ${GF}/>`);
     out.push(`<rect x="20" y="20" width="270" height="440" fill="${T.fe}" ${FF}/><rect x="330" y="20" width="270" height="440" fill="${T.fe}" ${FF}/>`);
@@ -128,15 +131,16 @@ const BG = (() => {
   // o.side = 0: hamleyi rakip (koyu taşlar) yapar; b yine "ben" gözünden, notasyon rakibin numaralarıyla verilir
   async function animate(host, b, move, o = {}) {
     const op = o.side === 0, sw = x => op ? [x[1], x[0]] : x, pos = p => op ? 25 - p : p, cnt = (S, p) => Math.abs(S.pts[p]);
-    const reduce = still();
+    const reduce = still(), eg = egim();
     let cur = b; host.innerHTML = render(cur, o);
     for (const st of parseMove(move)) {
       const S = toPts(cur);
       const from = st.f === 25 ? barSlot(!op, Math.max(0, (op ? S.opBar : S.myBar) - 1)) : slot(pos(st.f), Math.min(cnt(S, pos(st.f)) - 1, 4));
       const nb = sw(applyStep(sw(cur), st)), S2 = toPts(nb);
       const to = st.t === 0 ? { x: 619, y: op ? 40 : 440 } : slot(pos(st.t), Math.min(cnt(S2, pos(st.t)) - 1, 4));
-      if (!reduce) {
-        host.innerHTML = render(sw(applyStepRemoveOnly(sw(cur), st)), o);
+      if (!reduce && eg) await B3.fly(host, cur, sw(applyStepRemoveOnly(sw(cur), st)), nb, st, o, eg, 560 * pace());
+      else if (!reduce) {
+        host.innerHTML = render(sw(applyStepRemoveOnly(sw(cur), st)), { ...o, hava: op ? 0 : 1 });
         const svg = host.querySelector('svg'), id = svg.querySelector('filter').id.replace('grain', '');
         const g = document.createElementNS(NS, 'g'); g.innerHTML = checker(id, 0, 0, !op); svg.appendChild(g);
         await new Promise(res => { const t0 = performance.now(), d = 520 * pace(); (function fr(t) { const k = Math.min(1, (t - t0) / d), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; const x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e - Math.sin(Math.PI * e) * 46; g.setAttribute('transform', `translate(${x} ${y}) scale(${1 + .12 * Math.sin(Math.PI * e)})`); k < 1 ? requestAnimationFrame(fr) : res(); })(t0); });
@@ -159,8 +163,9 @@ const BG = (() => {
   function roll(host, d, quiet) {
     if (!quiet) play('zar');
     host.innerHTML = d.map(() => dieHTML()).join('');
-    const reduce = still();
+    const reduce = still(), eg = egim();
     host.querySelectorAll('.cubebox').forEach((c, k) => {
+      if (eg) B3.zar(c, ROT[d[k]], eg);
       const [rx, ry] = ROT[d[k]], sx = reduce ? 0 : 720 + 360 * k, sy = reduce ? 0 : 1080 - 360 * k;
       c.style.transition = 'none'; c.style.transform = `rotateX(${rx + 37}deg) rotateY(${ry - 63}deg)`;
       requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transition = reduce ? 'none' : `transform ${(1 + k * .18) * pace()}s cubic-bezier(.2,.75,.25,1)`; c.style.transform = `rotateX(${rx + sx}deg) rotateY(${ry + sy}deg)`; }));

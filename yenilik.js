@@ -4,6 +4,7 @@ const YENILIK = (() => {
   const KEY = 'bgAkademi.surum.v1';
   // v: sürüm, t: tarih, m: ne değişti (kısa cümleler), h: [bağlantı, düğme yazısı]
   const LISTE = [
+    { v: 12, t: '31 Aralık 2026', m: ['<b>3 boyutlu tahta:</b> hafif eğik ya da masadan bakış. Derslerde, sınavlarda, analizde ve oyunda çalışıyor.', '<b>Karşında bir rakip:</b> motora karşı oynarken altı hayalî kişiden biri karşına oturuyor; düşünüyor, seviniyor, üzülüyor.', '<b>İzleyiciler:</b> istersen arada birileri gelip oyununu izliyor.', 'Hepsi kapalı geliyor. Ayarlar\'daki Tahta ve Oyun bölümlerinden açabilirsin.'], h: ['#ayarlar', 'Ayarları aç'] },
     { v: 11, t: '31 Aralık 2026', m: ['<b>Yarışta küp formülleri</b> dersi yenilendi: her yöntem tahtalı örnekle, adım adım anlatılıyor.', '<b>Hesap makinesi</b> hesabın her adımını gösteriyor. Önce sen karar veriyorsun, sonra çözüm açılıyor.', '<b>Zarla dene:</b> motor aynı yarışı 400 kez oynuyor, kazanma şansını görüyorsun.', '<b>Yenilikler:</b> her yeni sürümde ne değiştiğini burada göreceksin.'], h: ['#ders-yaris', 'Yarış dersini aç'] },
     { v: 10, t: '30 Aralık 2026', m: ['Seçtiğin taş yalnızca bir yere gidebiliyorsa hamle <b>otomatik oynanıyor</b>. Ayarlardan kapatabilirsin.'] },
     { v: 9, t: '30 Aralık 2026', m: ['Taş toplarken <b>çift dokunuş</b> taşı hemen topluyor.', '<b>Oyunu ver:</b> kaybedilen oyunu sonuna kadar oynamadan sıradaki oyuna geçebiliyorsun.'] },

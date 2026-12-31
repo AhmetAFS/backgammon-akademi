@@ -363,7 +363,7 @@ function bindRev() {
     startQuiz('Tekrar seti: ' + (a === 'mix' ? 'karışık' : AREAS[a][0]), ids, '#gelisim');
   });
 }
-const FILES = ['index.html', 'ayar.js', 'yenilik.js', 'board.js', 'yaris.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
+const FILES = ['index.html', 'ayar.js', 'yenilik.js', 'board.js', 'tahta3b.js', 'rakip.js', 'yaris.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'].concat(['elif', 'defne', 'nermin', 'kerem', 'mert', 'orhan'].flatMap(k => ['sakin', 'dusun', 'sevin', 'uzul', 'kirp'].map(h => `kisi/${k}-${h}.webp`)).concat(['cemil', 'zeynep', 'deniz', 'hasan'].flatMap(k => ['yuru', 'don', 'izle', 'izkirp', 'gul'].map(h => `kisi/${k}-${h}.webp`)), 'kisi/oda.webp'));
 async function bindDownload() {
   const b = $('#dl'); if (!b) return;
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { }

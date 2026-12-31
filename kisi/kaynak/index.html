@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><title>Karakter resimlerini üret</title>
+<p>Uygulamadaki hayalî kişiler ve oda, bu klasördeki 3 boyutlu modellerden çizilir. Yerel sunucuda açıp bir kişi seç; resme sağ tıklayıp kaydet.</p>
+<p id="s"></p><div id="r"></div><script src="model.js"></script><script src="oda.js"></script><script>
+const R = ['sakin', 'dusun', 'sevin', 'uzul', 'kirp'], Z = ['yuru', 'don', 'izle', 'izkirp', 'gul'], rakip = ['elif', 'defne', 'nermin', 'kerem', 'mert', 'orhan'];
+const koy = (c, ad) => { const i = new Image(); i.src = c.toDataURL('image/webp', .9); i.alt = i.title = ad + '.webp'; i.width = 200; r.append(i); };
+[...Object.keys(MODEL.K), 'oda'].forEach(k => { const b = document.createElement('button'); b.textContent = k; s.append(b); b.onclick = async () => { r.innerHTML = ''; if (k === 'oda') return koy((await MODEL.cizKod(ODA, 1350, 600, 3)).oda, 'oda'); const v = rakip.includes(k), n = v ? 640 : 520, o = await MODEL.ciz(k, v ? R : Z, n, n, 4); for (const h in o) koy(o[h], k + '-' + h); }; });
+</script></html>

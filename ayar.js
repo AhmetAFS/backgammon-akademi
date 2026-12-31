@@ -6,13 +6,17 @@ const AYAR = (() => {
     renk: { mavi: 'Mavi', petrol: 'Petrol', bordo: 'Bordo', kiremit: 'Kiremit', mor: 'Mor', grafit: 'Grafit' },
     tahta: { ceviz: 'Ceviz', mese: 'Meşe', lacivert: 'Lacivert', zumrut: 'Zümrüt', kirmizi: 'Kırmızı-siyah', gece: 'Gece' },
     tas: { fildisi: 'Fildişi – siyah', kirmizi: 'Beyaz – kırmızı', lacivert: 'Krem – lacivert', bordo: 'Altın – bordo', yesil: 'Beyaz – yeşil' },
+    boyut: { duz: 'Düz', egik: '3B hafif eğik', masa: '3B masadan bakış' },
+    rakip: { yok: 'Görünmesin', kadin: 'Kadın', erkek: 'Erkek' },
+    kadin: { elif: 'Elif', defne: 'Defne', nermin: 'Nermin' },
+    erkek: { kerem: 'Kerem', mert: 'Mert', orhan: 'Orhan' },
     sekil: { yuvarlak: 'Yuvarlak', hap: 'Hap', kose: 'Köşeli' },
     dugme: { duz: 'Düz', kabartma: 'Kabartma', yumusak: 'Yumuşak' },
     menu: { yazili: 'İkon ve yazı', ikon: 'Yalnızca ikon' },
     yazi: { normal: 'Normal', buyuk: 'Büyük' },
     hiz: { yavas: 'Yavaş', normal: 'Normal', hizli: 'Hızlı', yok: 'Kapalı' }
   };
-  const VARS = { ad: '', tema: 'oto', renk: 'mavi', tahta: 'ceviz', tas: 'fildisi', sekil: 'yuvarlak', dugme: 'duz', menu: 'yazili', yazi: 'normal', hiz: 'normal', numara: true, zar: true, tasSes: true, cevapSes: true, titre: true, otoOyna: true, ses: 60 };
+  const VARS = { ad: '', tema: 'oto', renk: 'mavi', tahta: 'ceviz', tas: 'fildisi', boyut: 'duz', rakip: 'yok', kadin: 'elif', erkek: 'kerem', izleyici: false, sekil: 'yuvarlak', dugme: 'duz', menu: 'yazili', yazi: 'normal', hiz: 'normal', numara: true, zar: true, tasSes: true, cevapSes: true, titre: true, otoOyna: true, ses: 60 };
   // çerçeve, keçe, açık hane, koyu hane, kenar ve numara renkleri
   const TAHTA = {
     ceviz: { fr: ['#8a5a33', '#6b4124', '#4a2a15'], fe: '#1f5a43', a: ['#e9dcc0', '#cdb88f'], b: ['#7a2b23', '#5a1a15'], ed: '#2b1609', tr: '#3c2414', no: '#f3e6cf', wood: 1 },
@@ -35,7 +39,7 @@ const AYAR = (() => {
   function temizle(x) {
     const r = { ...VARS }; if (!x || typeof x !== 'object') return r;
     for (const k in SECIM) if (typeof x[k] === 'string' && Object.prototype.hasOwnProperty.call(SECIM[k], x[k])) r[k] = x[k];
-    for (const k of ['numara', 'zar', 'tasSes', 'cevapSes', 'titre', 'otoOyna']) if (typeof x[k] === 'boolean') r[k] = x[k];
+    for (const k of ['numara', 'zar', 'tasSes', 'cevapSes', 'titre', 'otoOyna', 'izleyici']) if (typeof x[k] === 'boolean') r[k] = x[k];
     if (Number.isInteger(x.ses) && x.ses >= 0 && x.ses <= 100) r.ses = x.ses;
     r.ad = temizAd(x.ad); return r;
   }
@@ -45,7 +49,7 @@ const AYAR = (() => {
     if (typeof document === 'undefined') return;
     const d = document.documentElement;
     if (A.tema === 'oto') delete d.dataset.theme; else d.dataset.theme = A.tema === 'koyu' ? 'dark' : 'light';
-    for (const k of ['renk', 'sekil', 'dugme', 'menu', 'yazi']) d.dataset[k] = A[k];
+    for (const k of ['renk', 'sekil', 'dugme', 'menu', 'yazi', 'boyut']) d.dataset[k] = A[k];
     const koyu = A.tema === 'koyu' || (A.tema === 'oto' && matchMedia('(prefers-color-scheme: dark)').matches), m = document.querySelector('meta[name=theme-color]'); if (m) m.content = koyu ? '#151a21' : '#ffffff';
   }
   const kaydet = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); kayitli = true; return true; } catch (e) { return false; } };
@@ -94,25 +98,27 @@ const AYAR = (() => {
 
   /* ---------- ayar sayfası ---------- */
   const $ = s => document.querySelector(s);
-  const taslar = () => TAS[A.tas], tahta = () => TAHTA[A.tahta];
+  const taslar = () => TAS[A.tas], tahta = () => TAHTA[A.tahta], egim = () => ({ duz: 0, egik: 15, masa: 36 })[A.boyut];
+  const kisi = () => A.rakip === 'yok' ? null : A[A.rakip]; // karşıda oturan kişi
   function view() {
-    const secim = (k, tur = 'seg') => `<div class="${tur}" role="group" aria-label="${ETIKET[k]}">${Object.entries(SECIM[k]).map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${A[k] === v}">${tur === 'swatch' ? `<i data-renk="${v}"></i>` : tur === 'boards' ? mini(v) : tur === 'sets' ? `<span class="two"><i style="background:radial-gradient(circle at 38% 32%,${TAS[v].l.slice(0, 3)})"></i><i style="background:radial-gradient(circle at 38% 32%,${TAS[v].d.slice(0, 3)})"></i></span>` : ''}<span>${t}</span></button>`).join('')}</div>`;
+    const secim = (k, tur = 'seg') => `<div class="${tur}" role="group" aria-label="${ETIKET[k]}">${Object.entries(SECIM[k]).map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${A[k] === v}">${tur === 'swatch' ? `<i data-renk="${v}"></i>` : tur === 'boards' ? mini(v) : tur === 'sets' ? `<span class="two"><i style="background:radial-gradient(circle at 38% 32%,${TAS[v].l.slice(0, 3)})"></i><i style="background:radial-gradient(circle at 38% 32%,${TAS[v].d.slice(0, 3)})"></i></span>` : tur === 'kisiler' ? `<i><img src="kisi/${v}-sakin.webp" alt="" loading="lazy"></i>` : ''}<span>${t}</span></button>`).join('')}</div>`;
     const satir = (k, tur) => `<div class="set"><b>${ETIKET[k]}</b>${secim(k, tur)}</div>`;
     const anahtar = (k, t, n) => `<label class="sw"><span><b>${t}</b>${n ? `<small>${n}</small>` : ''}</span><input type="checkbox" role="switch" data-c="${k}" ${A[k] ? 'checked' : ''}></label>`;
     $('#main').innerHTML = `<section class="wrap narrow"><h1>Ayarlar</h1>
 <div class="card"><h2>Profil</h2><div class="who"><span class="av big" id="sav"></span><label>Takma adın<input id="sad" maxlength="20" autocomplete="nickname" placeholder="Örneğin: Usta" value="${A.ad}"></label></div><p class="small muted">Ana sayfada, maçlarda ve raporlarda bu ad kullanılır; maç dosyasına da yazılır. Yalnızca bu cihazda saklanır. Boş bırakırsan "Sen" yazar.</p></div>
 <div class="card"><h2>Görünüm</h2>${satir('tema')}${satir('renk', 'swatch')}${satir('sekil')}${satir('dugme')}<div class="row" aria-hidden="true"><span class="btn pri">Örnek düğme</span><span class="btn">İkinci düğme</span></div>${satir('menu')}${satir('yazi')}</div>
-<div class="card"><h2>Tahta</h2><div id="spv" class="spv"></div>${satir('tahta', 'boards')}${satir('tas', 'sets')}${anahtar('numara', 'Hane numaraları', 'Tahtanın kenarında 1–24 yazar')}</div>
-<div class="card"><h2>Oyun</h2>${anahtar('otoOyna', 'Tek seçenekte otomatik oyna', 'Seçtiğin taş yalnızca bir yere gidebiliyorsa hemen oynanır. Hamleyi onaylamadan önce geri alabilirsin.')}</div>
+<div class="card"><h2>Tahta</h2><div id="spv" class="spv"></div>${satir('boyut')}${satir('tahta', 'boards')}${satir('tas', 'sets')}${anahtar('numara', 'Hane numaraları', 'Tahtanın kenarında 1–24 yazar')}</div>
+<div class="card"><h2>Oyun</h2>${anahtar('otoOyna', 'Tek seçenekte otomatik oyna', 'Seçtiğin taş yalnızca bir yere gidebiliyorsa hemen oynanır. Hamleyi onaylamadan önce geri alabilirsin.')}${satir('rakip')}<p class="small muted">Motora karşı oynarken masanın karşısında oturur. Oyun hakkında ipucu vermez. Kişiler hayalîdir.</p><div id="rkk">${satir('kadin', 'kisiler')}${satir('erkek', 'kisiler')}${anahtar('izleyici', 'İzleyiciler', 'Arada birileri gelip oyunu izler, sonra gider')}</div></div>
 <div class="card"><h2>Ses ve hareket</h2>${anahtar('zar', 'Zar sesi')}${anahtar('tasSes', 'Taş ve küp sesi')}${anahtar('cevapSes', 'Doğru, yanlış ve maç sonu sesleri')}
 <label class="vol"><b>Ses düzeyi</b><input type="range" id="ssv" min="0" max="100" step="5" value="${A.ses}"><output id="sso">${A.ses}</output></label>
 ${navigator.vibrate ? anahtar('titre', 'Titreşim', 'Zar atınca ve taş kırılınca') : ''}<div class="row"><button class="btn sm" id="ssd">Sesi dene</button></div><p class="small muted">Telefon sessizdeyse sesler duyulmayabilir.</p>${satir('hiz')}</div>
 <div class="row"><a class="btn" href="#gelisim">Yedek al ya da yükle</a><a class="btn" href="#yenilikler">Yenilikler</a><button class="btn ghost" id="srs">Varsayılan ayarlara dön</button></div><p class="small muted" id="sms" role="status"></p></section>`;
-    ciz();
+    const kisiler = () => { $('#rkk').hidden = A.rakip === 'yok'; ['kadin', 'erkek'].forEach(k => $(`#rkk [data-k=${k}]`).closest('.set').hidden = A.rakip !== k); };
+    ciz(); kisiler();
     const degis = (k, v) => {
       if (!set(k, v)) $('#sms').textContent = 'Ayar bu oturumda geçerli; depolama alanı kapalı ya da dolu olduğu için saklanamadı.';
       document.querySelectorAll(`[data-k="${k}"]`).forEach(b => b.setAttribute('aria-pressed', A[k] === b.dataset.v));
-      if (k === 'ad' || k === 'tahta' || k === 'tas' || k === 'numara') ciz();
+      if (k === 'ad' || k === 'tahta' || k === 'tas' || k === 'numara' || k === 'boyut') ciz(); if (k === 'rakip') kisiler();
     };
     document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { degis(b.dataset.k, b.dataset.v); if (b.dataset.k === 'hiz') BG.roll($('#sdz'), [6, 5]); });
     document.querySelectorAll('[data-c]').forEach(c => c.onchange = () => { degis(c.dataset.c, c.checked); if (c.checked) cal({ zar: 'zar', tasSes: 'tas', cevapSes: 'dogru', titre: 'zar' }[c.dataset.c]); });
@@ -121,7 +127,7 @@ ${navigator.vibrate ? anahtar('titre', 'Titreşim', 'Zar atınca ve taş kırıl
     $('#ssd').onclick = () => { BG.roll($('#sdz'), [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]); if (!A.zar) cal('tas'); };
     $('#srs').onclick = () => { const ad = A.ad; A = { ...VARS, ad }; uygula(); kaydet(); view(); window.scrollTo(0, 0); $('#sms').textContent = 'Ayarlar varsayılana döndü; adın duruyor.'; };
   }
-  const ETIKET = { tema: 'Tema', renk: 'Vurgu rengi', tahta: 'Tahta rengi', tas: 'Taşlar', sekil: 'Düğme şekli', dugme: 'Düğme görünümü', menu: 'Alt menü', yazi: 'Yazı boyutu', hiz: 'Canlandırma hızı' };
+  const ETIKET = { tema: 'Tema', renk: 'Vurgu rengi', tahta: 'Tahta rengi', tas: 'Taşlar', boyut: 'Tahta görünümü', rakip: 'Karşında oturan rakip', kadin: 'Rakibini seç', erkek: 'Rakibini seç', sekil: 'Düğme şekli', dugme: 'Düğme görünümü', menu: 'Alt menü', yazi: 'Yazı boyutu', hiz: 'Canlandırma hızı' };
   function mini(v) {
     const t = TAHTA[v], u = i => `${6 + i * 9},4 ${14 + i * 9},4 ${10 + i * 9},22`, d = i => `${6 + i * 9},40 ${14 + i * 9},40 ${10 + i * 9},22`;
     return `<svg viewBox="0 0 66 44" aria-hidden="true"><rect width="66" height="44" rx="5" fill="${t.fr[1]}"/><rect x="5" y="4" width="56" height="36" fill="${t.fe}"/>${[0, 1, 2, 3, 4, 5].map(i => `<polygon points="${u(i)}" fill="${i % 2 ? t.a[0] : t.b[0]}"/><polygon points="${d(i)}" fill="${i % 2 ? t.b[0] : t.a[0]}"/>`).join('')}</svg>`;
@@ -131,5 +137,5 @@ ${navigator.vibrate ? anahtar('titre', 'Titreşim', 'Zar atınca ve taş kırıl
     $('#spv').innerHTML = BG.render(BG.START, { label: 'Tahta önizlemesi', cube: { v: 64, pos: 'mid' } }) + '<div class="dice onb" id="sdz"></div>'; BG.roll($('#sdz'), [6, 5], true);
   }
   const harf = () => (A.ad || 'S')[0].toLocaleUpperCase('tr');
-  return { get: () => ({ ...A }), set, sen, hey, harf, hiz, azHareket, cal, tahta, taslar, view, temizle, kayitli: () => kayitli, yukle: x => { A = temizle(x); uygula(); return kaydet(); }, calinan: () => ({ ...sayac }) };
+  return { get: () => ({ ...A }), set, sen, hey, harf, hiz, azHareket, cal, tahta, taslar, egim, kisi, view, temizle, kayitli: () => kayitli, yukle: x => { A = temizle(x); uygula(); return kaydet(); }, calinan: () => ({ ...sayac }) };
 })();

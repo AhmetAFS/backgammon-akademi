@@ -1,0 +1,45 @@
+<!DOCTYPE html><meta charset="utf-8"><title>3 boyutlu tahta ve rakip testleri</title><style>#t{width:640px}#t svg{display:block;width:100%}.dice,.duv,.izl{position:absolute}</style>
+<div id="t"></div><div id="s"></div><pre id="o">Çalışıyor…</pre>
+<script>requestAnimationFrame = f => setTimeout(() => f(performance.now()), 4); // arka plandaki sekmede de çabuk bitsin
+const onceki = localStorage.getItem('bgAkademi.ayar.v1'); localStorage.setItem('bgAkademi.ayar.v1', JSON.stringify({ boyut: 'dev', rakip: 'constructor', kadin: 'kerem', erkek: 7, izleyici: 'evet' }));</script>
+<script src="../ayar.js"></script><script src="../board.js"></script><script src="../tahta3b.js"></script><script src="../rakip.js"></script>
+<script>
+(async () => {
+  let bad = 0; const L = [], t = (n, ok, x) => { if (!ok) bad++; L.push((ok ? 'tamam ' : 'HATA  ') + n + (ok ? '' : ' -> ' + JSON.stringify(x))); }, q = s => document.querySelector(s), host = q('#t');
+  const a = AYAR.get(); t('bozuk ayarlar varsayılana döner, hepsi kapalı', a.boyut === 'duz' && a.rakip === 'yok' && a.kadin === 'elif' && a.erkek === 'kerem' && a.izleyici === false && AYAR.kisi() === null, a);
+  { const k = [BG.START[0], BG.START[1].map((v, i) => i === 23 ? v - 1 : v)], say = h => { host.innerHTML = BG.render(k, h); return host.querySelectorAll('svg>rect[width="24"]').length; }; t('havadaki taş toplanmış görünmez', say({}) === 1 && say({ hava: 1 }) === 0 && BG.toPts(k, 1).myOff === 0 && BG.toPts(k, 0).myOff === 1, [say({}), say({ hava: 1 })]); }
+  t('düz tahta aynı kalır', !BG.render(BG.START).includes('b3'), 0);
+  q('#s').innerHTML = '<div class="th"></div>'; RAKIP.kur(q('#s')); RAKIP.hal('sevin'); t('rakip kapalıyken sahne yok', q('#s').children.length === 1 && !q('#s').className && !await RAKIP.gel(), 0);
+  const hepsi = [...Array(26).keys()].map(p => ({ p, l: 'x' })), dolu = BG.P({ 1: 3, 6: 7, 8: 1, 13: 2 }, { 24: 6, 19: 2, 12: 3 }, 2, 4);
+  for (const m of ['egik', 'masa']) {
+    AYAR.set('boyut', m); host.innerHTML = BG.render(dolu, { hit: hepsi, hl: [{ p: 6 }, { p: 5, c: '#6ee7a0' }], arr: [[6, 2], [25, 20], [1, 0]], lab: [{ p: 24, t: 'Arka taşlar' }, { p: 1, t: 'Uç' }], cube: { v: 4, pos: 'me' } });
+    const svg = host.firstChild, kotu = [];
+    // her dokunma alanının ortası ve hanedeki her taşın yüzü doğru haneyi bulur
+    svg.querySelectorAll('[data-hit]').forEach(e => { const r = e.getBoundingClientRect(), z = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!z || z.dataset.hit !== e.dataset.hit) kotu.push(e.dataset.hit); });
+    t(m + ': 26 dokunma alanı doğru', svg.querySelectorAll('[data-hit]').length === 26 && !kotu.length, kotu);
+    t(m + ': bozuk sayı yok', !/NaN|undefined|Infinity/.test(host.innerHTML), (host.innerHTML.match(/.{40}(NaN|undefined|Infinity)/) || [])[0]);
+    t(m + ': işaret, ok, etiket ve küp', host.innerHTML.includes('#6ee7a0') && svg.querySelectorAll('[marker-end]').length === 3 && svg.textContent.includes('Arka taşlar') && />4<\/text>/.test(host.innerHTML), 0);
+    const vb = svg.viewBox.baseVal, disari = [...svg.querySelectorAll('[data-hit],text')].filter(e => { const r = e.getBoundingClientRect(), s = svg.getBoundingClientRect(); return r.left < s.left - 1 || r.right > s.right + 1 || r.top < s.top - 1 || r.bottom > s.bottom + 1; }).length; t(m + ': hiçbir şey dışarı taşmaz', !disari && vb.width > 0, disari);
+    host.innerHTML = BG.render(dolu, { edit: true }); t(m + ': düzenleme alanları', [...host.querySelectorAll('[data-pt]')].map(e => +e.dataset.pt).sort((x, y) => x - y).join() === hepsi.map(h => h.p).join(), 0);
+    AYAR.set('numara', false); t(m + ': numara ayarı', !/>24<\/text>/.test(BG.render(BG.START)) && />24<\/text>/.test(BG.render(BG.START, { edit: true })), 0); AYAR.set('numara', true);
+    AYAR.set('hiz', 'hizli');
+    for (const [n, b, mv, side] of [['hamle', BG.START, '24/18 13/9'], ['bardan giriş ve kırma', BG.P({ 6: 5 }, { 20: 1, 1: 2 }, 1), 'bar/20* 6/5'], ['toplama', BG.P({ 6: 1, 3: 2 }, { 24: 3 }), '6/off 3/off'], ['rakip', BG.START, '13/7 8/7', 0], ['rakip toplar', BG.P({ 6: 3 }, { 24: 2 }), '1/off(2)', 0]]) {
+      const sw = x => side === 0 ? [x[1], x[0]] : x, r = await BG.animate(host, b, mv, { side });
+      t(m + ': ' + n + ' canlandırması', JSON.stringify(r) === JSON.stringify(sw(BG.applyMove(sw(b), mv))) && host.querySelector('.b3') && !host.querySelector('.fly').innerHTML && !/NaN/.test(host.innerHTML), r);
+    }
+    AYAR.set('hiz', 'normal'); const d = document.createElement('div'); d.className = 'dice'; document.body.append(d); BG.roll(d, [3, 5], true); t(m + ': zarlar eğilir', d.querySelectorAll('.cubebox').length === 2 && d.querySelector('.die>div').style.transform.includes('rotateX'), d.innerHTML.slice(0, 200)); d.remove();
+  }
+  AYAR.set('boyut', 'duz'); AYAR.set('hiz', 'yok');
+  for (const [r, k, v] of [['kadin', 'kadin', 'defne'], ['erkek', 'erkek', 'orhan']]) {
+    AYAR.set('rakip', r); AYAR.set(k, v); q('#s').className = ''; q('#s').innerHTML = '<div class="th"></div>'; RAKIP.kur(q('#s')); const im = () => q('#s .rk>img').getAttribute('src');
+    t('rakip çizilir: ' + v, q('#s').classList.contains('oda') && im() === `kisi/${v}-sakin.webp`, im()); RAKIP.hal('dusun'); t('düşünür: ' + v, im().includes('-dusun') && q('.balon').textContent === 'Düşünüyor…', im()); RAKIP.hal('uzul'); t('üzülür: ' + v, im().includes('-uzul') && !q('.balon').textContent, im());
+  }
+  t('yeni sahne eski hâli taşımaz', (q('#s').innerHTML = '<div class="th"></div>', RAKIP.kur(q('#s')), RAKIP.hali()) === 'sakin', RAKIP.hali());
+  AYAR.set('rakip', 'yok'); q('#s').className = ''; q('#s').innerHTML = ''; RAKIP.kur(q('#s')); t('kapatınca kalkar', !q('#s').innerHTML, 0);
+  // önbellek ve zip listelerindeki her dosya var; kisi/ altındaki resimler tam
+  const al = async (f, son) => { const s = await (await fetch('../' + f, { cache: 'reload' })).text(), i = s.indexOf('const FILES'); return new Function(s.slice(i, s.indexOf(son, i)) + ';return FILES')(); }, sw = await al('sw.js', 'self.addEventListener'), zip = await al('app.js', 'async function bindDownload');
+  const yok = (await Promise.all([...new Set(sw.concat(zip))].map(async f => (await fetch('../' + f, { method: 'HEAD' })).ok ? 0 : f))).filter(Boolean); t('listelerdeki bütün dosyalar var', !yok.length, yok);
+  t('51 resim iki listede de var', [sw, zip].every(l => l.filter(f => f.startsWith('kisi/')).length === 51), 0);
+  if (onceki == null) localStorage.removeItem('bgAkademi.ayar.v1'); else localStorage.setItem('bgAkademi.ayar.v1', onceki); host.innerHTML = ''; q('#o').textContent = L.join('\n') + '\n' + (bad ? bad + ' HATA' : 'TÜM TESTLER GEÇTİ');
+})().catch(e => document.querySelector('#o').textContent = 'HATA ' + e.stack);
+</script>

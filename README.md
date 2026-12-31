@@ -7,7 +7,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 - Başka yerde oynanan maçların .mat dosyasından değerlendirilmesi ve hata türü raporu
 - Biten maçı hamle hamle izleme, hatanın ölçülebilen nedenleri
 - Aynı motorla pozisyon analizi, skora göre küp tablosu; kurulan pozisyondan motora karşı oynama
-- Kişisel ayarlar: takma ad, açık/koyu tema, vurgu rengi, tahta ve taş renkleri, düğme görünümü, tek seçenekte otomatik oynama, sesler, canlandırma hızı
+- Kişisel ayarlar: takma ad, açık/koyu tema, vurgu rengi, tahta ve taş renkleri, 3 boyutlu tahta, karşıda oturan rakip ve izleyiciler, düğme görünümü, tek seçenekte otomatik oynama, sesler, canlandırma hızı
 
 ## Çalıştırma
 
@@ -32,6 +32,9 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 | `yenilik.js` | Yeni sürümün ilk açılışında çıkan özet, sürüm listesi ve güncelleme uyarısı |
 | `yaris.js` | Yarışta küp yöntemleri: adım adım hesap, örnekler, zarla deneme |
 | `board.js` | Tahta, zar ve küp çizimi |
+| `tahta3b.js` | 3 boyutlu tahta çizimi ve canlandırması |
+| `rakip.js` | Motora karşı oyunda karşıda oturan rakip, oda ve izleyiciler |
+| `kisi/` | Hayalî kişilerin ve odanın resimleri; `kisi/kaynak/` bunları üreten 3 boyutlu modeller |
 | `engine.js`, `engine-bin.js` | GNU Backgammon motoru (WebAssembly) ve JS sarmalayıcısı |
 | `content.js`, `data.js` | Ders içeriği ve soru pozisyonları |
 | `engine-src/` | Motorun GNU Backgammon kaynak arşivi ve bağlantı kodu |

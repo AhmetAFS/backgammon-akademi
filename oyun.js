@@ -69,6 +69,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   // maç dosyası için hamle kaydı; eski sürümde başlamış maçta ve alıştırmada tutulmaz
   const rec = x => { if (G.log) G.log[G.log.length - 1].a.push(x); };
   function newGame() {
+    delete G.son; RAKIP.hal('sakin');
     if (G.log) G.log.push({ s: G.m.score.slice(), a: [] });
     let d; do d = [K.die(), K.die()]; while (d[0] === d[1]); // d[0] motorun, d[1] insanın açılış zarı
     G.b = BG.START.map(a => a.slice()); G.dice = d; G.feed = ''; G.games++;
@@ -91,6 +92,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     actions([{ t: 'Baştan dene', pri: 1, f: () => practice(G.pr) }, { t: G.pr.t ? 'Maç özetine dön' : 'Analize dön', f: leave }], G.note);
   }
   function endGame(side, mult, how) {
+    G.son = side; RAKIP.hal(side ? 'uzul' : 'sevin'); // oyunu kazanan taraf
     if (G.pr) {
       G.phase = 'pend'; G.dice = null;
       G.note = `${side ? AYAR.hey('Oyunu kazandın') : 'Oyunu motor kazandı'}${how || MULT[mult]}: ${G.m.cube * mult} puan. Alıştırma bitti, maç geçmişine yazılmaz.`; return;
@@ -164,8 +166,8 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     if (dbl) {
       rec('1D'); AYAR.cal('kup');
       const L = LEVELS[G.level], c = E.cube(G.b, L.ply, K.info(G.m, 1));
-      if (c.dt + noise(L) / 2 <= c.dp) { rec('0T'); G.m.cube *= 2; G.m.owner = 0; turn(); G.note = `Motor take dedi. Küp ${G.m.cube}, motorda.`; }
-      else { rec('0P'); endGame(1, 1, ' (motor pass dedi)'); return go(r); }
+      if (c.dt + noise(L) / 2 <= c.dp) { rec('0T'); RAKIP.de('Take.'); G.m.cube *= 2; G.m.owner = 0; turn(); G.note = `Motor take dedi. Küp ${G.m.cube}, motorda.`; }
+      else { rec('0P'); RAKIP.de('Pass.'); endGame(1, 1, ' (motor pass dedi)'); return go(r); }
       return go(r); // take sonrası double eden zar atar
     }
     G.dice = [K.die(), K.die()]; G.note = ''; begin(); go(r);
@@ -180,7 +182,7 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     if (sel != null && !n.some(s => s.f === sel)) sel = null;
     const T = sel == null ? null : K.targets(G.b, G.left, sel);
     const step = (p, X = T) => {
-      if (X && X.has(p - 1)) X.get(p - 1).forEach(s => { G.undo.push({ b: G.b, left: G.left }); const bar = G.b[0][24]; G.b = K.apply(G.b, s.f, s.t); G.left = K.without(G.left, s.d); AYAR.cal(G.b[0][24] > bar ? 'kir' : 'tas'); });
+      if (X && X.has(p - 1)) X.get(p - 1).forEach(s => { G.undo.push({ b: G.b, left: G.left }); const bar = G.b[0][24]; G.b = K.apply(G.b, s.f, s.t); G.left = K.without(G.left, s.d); AYAR.cal(G.b[0][24] > bar ? 'kir' : 'tas'); if (G.b[0][24] > bar) RAKIP.hal('uzul', 2600); });
       sel = null; go(r);
     };
     draw(n, T, p => {
@@ -210,12 +212,13 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
     go(r);
   }
   async function cpuTurn(r) {
+    RAKIP.hal('dusun');
     const L = LEVELS[G.level], me = K.swap(G.b), inf = K.info(G.m, 0);
     if (!G.dice) {
       if (K.canDouble(G.m, 0) && !G.asked) {
         actions([], 'Motor düşünüyor…'); await wait(30); if (!alive(r)) return;
         const c = E.cube(me, L.ply, inf);
-        if (c.cd !== 15 && Math.min(c.dt, c.dp) - c.nd + noise(L) / 2 > 1e-5) { rec('0D'); AYAR.cal('kup'); G.phase = 'take'; turn(); return go(r); }
+        if (c.cd !== 15 && Math.min(c.dt, c.dp) - c.nd + noise(L) / 2 > 1e-5) { rec('0D'); AYAR.cal('kup'); RAKIP.hal('sakin'); RAKIP.de('Double!'); G.phase = 'take'; turn(); return go(r); }
       }
       G.dice = [K.die(), K.die()]; G.asked = false; save(); draw();
     }
@@ -230,9 +233,11 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
       // önce sonucu kaydet, sonra canlandır: sayfadan çıkılırsa oyun doğru yerden sürer
       G.b = K.swap(x); G.dice = null; G.note = `Motor ${dice}: ${txt}.`;
       const w = K.won(x); if (w) { const n = G.note; endGame(0, w); G.note = n + ' ' + G.note; } else toHuman();
+      if (G.son == null) RAKIP.hal('sakin');
       save(); actions([], `Motor ${dice}: ${txt}`);
       await BG.animate($('#gb'), before, txt, Object.assign(look(), { side: 0 })); if (!alive(r)) return;
-    } else { rec(MAC.move(0, G.dice)); G.note = `Motor ${G.dice.join('-')} attı, oynayamadı.`; G.dice = null; toHuman(); }
+      if (G.son == null && txt.includes('*')) RAKIP.hal('sevin', 2600);
+    } else { RAKIP.hal('sakin'); rec(MAC.move(0, G.dice)); G.note = `Motor ${G.dice.join('-')} attı, oynayamadı.`; G.dice = null; toHuman(); }
     go(r);
   }
   function toHuman() { G.phase = 'roll'; turn(); if (G.mode === 2 && --G.wait <= 0) G.ask = true; }
@@ -444,10 +449,11 @@ ${h.length ? `<h2>Son maçların</h2><div class="scroll"><table class="stack"><t
   const look = () => ({ label: 'Oyun tahtası', cube: { v: G.m.cube === 1 && G.m.owner === -1 ? 64 : G.m.cube, pos: G.m.owner === 1 ? 'me' : G.m.owner === 0 ? 'opp' : 'mid' } });
   function shell() {
     $('#main').innerHTML = `<section class="wrap play"><h1 class="sr">Motora karşı oyna</h1><div class="gbar" id="gi"></div>
-<div class="qboard"><div id="gb"></div><div class="dice" id="gd"></div></div>
+<div class="qboard" id="gs3"><div class="th"><div id="gb"></div><div class="dice" id="gd"></div></div></div>
 <div class="gact"><p id="gm" role="status" aria-live="polite"></p><div class="row" id="ga"></div></div>
 <div id="gf"></div><div id="ge"></div>
 <div class="row end"><button class="btn sm" id="gr" hidden>Oyunu ver</button><button class="btn sm ghost" id="gq">${G.pr ? 'Alıştırmayı bitir' : 'Maçı bırak'}</button></div></section>`;
+    RAKIP.kur($('#gs3')); if (G.son != null) RAKIP.hal(G.son ? 'uzul' : 'sevin');
     $('#gr').onclick = resign;
     if (G.pr) $('#gq').onclick = leave; else
     $('#gq').onclick = () => {
