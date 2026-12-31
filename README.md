@@ -29,6 +29,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 | `yedek.js` | Gelişim yedeği: dosya denetimi ve birleştirme |
 | `analiz.js` | Pozisyon analizi ve motorun yüklenmesi |
 | `ayar.js` | Kişisel ayarlar: takma ad, renkler, tahta, düğmeler, sesler |
+| `yaris.js` | Yarışta küp yöntemleri: adım adım hesap, örnekler, zarla deneme |
 | `board.js` | Tahta, zar ve küp çizimi |
 | `engine.js`, `engine-bin.js` | GNU Backgammon motoru (WebAssembly) ve JS sarmalayıcısı |
 | `content.js`, `data.js` | Ders içeriği ve soru pozisyonları |
@@ -37,7 +38,7 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 
 ## Test
 
-Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi, `test/calisma.html` günlük çalışmayı, `test/gelisim.html` gelişim grafiği ile hata raporunun hesaplarını, `test/mac.html` .mat dosyası yazma ve okumayı, `test/neden.html` hata nedeni hesaplarını, `test/toplama.html` taş toplama sorularını, `test/ayar.html` ayarları ve renklerin okunurluğunu sınar.
+Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi, `test/calisma.html` günlük çalışmayı, `test/gelisim.html` gelişim grafiği ile hata raporunun hesaplarını, `test/mac.html` .mat dosyası yazma ve okumayı, `test/neden.html` hata nedeni hesaplarını, `test/toplama.html` taş toplama sorularını, `test/yaris.html` yarış yöntemlerini, `test/ayar.html` ayarları ve renklerin okunurluğunu sınar.
 
 ## Lisans
 

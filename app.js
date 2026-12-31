@@ -21,24 +21,6 @@ Object.keys(THEME).forEach(k => AREAS['h-' + k] = ['Hamle: ' + THEME[k], 'strate
 const ACT = { ND: 'No double', D: 'Double', TG: 'Too good' };
 
 /* ---------- formüller ---------- */
-const pipOf = s => s.reduce((a, c, i) => a + c * (i + 1), 0);
-function keith(s) { let a = pipOf(s); if (s[0] > 1) a += 2 * (s[0] - 1); if (s[1] > 1) a += s[1] - 1; if (s[2] > 3) a += s[2] - 3; for (let i = 3; i < 6; i++) if (!s[i]) a++; return a; }
-function thorp(s) { let n = s.slice(0, 25).reduce((a, c) => a + c, 0), occ = s.slice(0, 6).filter(x => x > 0).length; return pipOf(s) + 2 * n + s[0] - occ; }
-function raceRules(b) {
-  const me = b[1], op = b[0], pm = pipOf(me), po = pipOf(op), out = [];
-  const k0 = keith(me), kr = k0 + Math.floor(k0 / 7), ko = keith(op), kd = kr - ko;
-  out.push({ n: 'Keith', calc: `Sen ${k0} → ${kr} (+1/7), rakip ${ko}; fark ${kd}`, d: kd <= 4, t: kd >= 2 });
-  let tl = thorp(me); const tl0 = tl; if (tl > 30) tl = tl * 1.1; const to = thorp(op);
-  out.push({ n: 'Thorp', calc: `Sen ${tl0} → ${tl.toFixed(1).replace('.', ',')}${tl0 > 30 ? ' (+%10)' : ''}, rakip ${to}`, d: tl <= to + 2, t: to <= tl + 2 });
-  const lead = po - pm;
-  out.push({ n: '8-9-12', calc: `Fark ${lead} pip = senin sayının ${pct(lead / pm)}`, d: lead >= 0.08 * pm, t: lead <= 0.12 * pm });
-  const Dd = po - pm, Ss = po + pm; let K, who;
-  if (Dd >= 0) { K = (Dd + 4) ** 2 / (Ss - 4); who = 'sen'; } else { K = (-Dd - 4) ** 2 / (Ss + 4); who = 'rakip'; }
-  const tab = [0, 76, 84, 89, 92, 95, 96, 97, 98]; let w = null;
-  if (K >= 1) w = K >= 8 ? Math.min(99, 90 + K) : tab[Math.floor(K)] + (tab[Math.floor(K) + 1] - tab[Math.floor(K)]) * (K - Math.floor(K));
-  out.push({ n: 'Kleinman', calc: `K = ${K.toFixed(2).replace('.', ',')}${w ? ` → önde olan (${who}) ≈ %${Math.round(w)}` : ' (K < 1: tablo dışı, yakın yarış)'}`, info: true });
-  return { pm, po, rules: out };
-}
 // MET: M(a,b) = a-away oyuncunun b-away rakibe karşı maç kazanma şansı
 function M(a, b, post) {
   if (a <= 0) return 1; if (b <= 0) return 0;
@@ -283,21 +265,27 @@ function cubeExample() {
 <p>Motorun kararı: <b>${esc(x.txt)}</b> (No double ${eqf(x.nd)}, Double/Take ${eqf(x.dt)}, Double/Pass ${eqf(x.dp)}).</p></div></div>`;
 }
 function raceCalc() {
-  return `<h3>Hesap makinesi: yarış pozisyonunda dört yöntem</h3><p class="muted">Motorun değerlendirdiği bir yarış pozisyonu seç; formüllerin kararlarını motorla karşılaştır.</p>
+  return `<h2>Hesap makinesi: dört yöntem aynı pozisyonda</h2><p>Sıra sende, küp ortada. Önce kendin karar ver, sonra hesapları aç. Bir yönteme dokununca bütün adımları görünür.</p>
 <div class="row"><button class="btn sm" id="rnext">Yeni pozisyon</button></div><div id="rcalc"></div>`;
 }
 function bindRace() {
-  const show = () => { const x = D.race[Math.floor(Math.random() * D.race.length)]; $('#rcalc').innerHTML = raceReveal(x, true); };
+  let last = null;
+  // ilk örnek: dört yöntemin de motorla uyuştuğu, Keith'te eklemesi en çok olan double / take
+  const rich = x => x.b.reduce((n, s) => n + (s[0] > 1) + (s[1] > 1) + (s[2] > 3) + s.slice(3, 6).includes(0), 0);
+  const fit = D.race.map((x, i) => i).filter(i => { const x = D.race[i]; return x.act === 'D' && x.take && YARIS.methods(x.b).every(m => m.d && m.t); }).sort((p, q) => rich(D.race[q]) - rich(D.race[p])), first = fit[0] || 0;
+  document.querySelectorAll('[data-yar]').forEach(h => YARIS.player(h, h.dataset.yar, D.race, first));
+  const show = () => { let x; do x = D.race[Math.floor(Math.random() * D.race.length)]; while (x === last); last = x; $('#rcalc').innerHTML = `<div class="rboard">${BG.render(x.b, { label: 'Yarış pozisyonu' })}</div><p>Kararın ne? Seçince hesaplar açılır.</p><div class="row" id="rans">${YARIS.ZONE.map((t, i) => `<button class="btn sm" data-r="${i}">${t}</button>`).join('')}</div>`;
+    document.querySelectorAll('[data-r]').forEach(q => q.onclick = () => {
+      const v = x.act !== 'D' ? 0 : x.take ? 1 : 2, ok = +q.dataset.r === v;
+      $('#rcalc').innerHTML = `<p class="${ok ? 'pos' : 'neg'}" id="rres" tabindex="-1"><b>${ok ? 'Doğru.' : `Senin kararın ${YARIS.ZONE[+q.dataset.r]}, motorunki ${YARIS.ZONE[v]}.`}</b></p>${raceReveal(x, true)}<div id="rsim"></div>`; YARIS.sim($('#rsim'), x); $('#rres').focus({ preventScroll: true });
+    });
+  };
   $('#rnext').onclick = show; show();
 }
 function raceReveal(x, withBoard) {
-  const r = raceRules(x.b), eng = engineVerdict(x);
-  return `${withBoard ? BG.render(x.b, { label: 'Yarış pozisyonu' }) : ''}<p>Pip: sen <b>${r.pm}</b> · rakip <b>${r.po}</b> (sıra sende)</p>
-<div class="scroll"><table class="stack"><thead><tr><th>Yöntem</th><th>Hesap</th><th>Double?</th><th>Take?</th></tr></thead><tbody>
-${r.rules.map(q => `<tr><td><b>${q.n}</b></td><td>${esc(q.calc)}</td><td>${q.info ? '—' : yn(q.d, eng.dbl)}</td><td>${q.info ? '—' : yn(q.t, eng.take)}</td></tr>`).join('')}
-<tr><td><b>GNU Backgammon</b></td><td>${esc(x.txt)}</td><td>${eng.dbl ? 'Evet' : 'Hayır'}</td><td>${eng.take ? 'Take' : 'Pass'}</td></tr></tbody></table></div>`;
+  const eng = engineVerdict(x), me = BG.pip(x.b[1]), op = BG.pip(x.b[0]);
+  return `${withBoard ? `<div class="rboard">${BG.render(x.b, { label: 'Yarış pozisyonu' })}</div>` : '<h3>Formüller ne derdi?</h3>'}<p>Pip: sen <b>${me}</b> · rakip <b>${op}</b> (sıra sende). Motorun kararı: <b>${esc(x.txt)}</b>.</p>${YARIS.list(x.b, eng, withBoard)}`;
 }
-const yn = (v, ref) => `<span class="${v === ref ? 'pos' : 'neg'}">${v ? 'Evet' : 'Hayır'}${v === ref ? ' ✓' : ' ✗'}</span>`;
 function engineVerdict(x) { return { dbl: x.act === 'D', take: x.take }; }
 function metTables() {
   const N = 9, rng = [...Array(N).keys()].map(i => i + 1);
@@ -374,7 +362,7 @@ function bindRev() {
     startQuiz('Tekrar seti: ' + (a === 'mix' ? 'karışık' : AREAS[a][0]), ids, '#gelisim');
   });
 }
-const FILES = ['index.html', 'ayar.js', 'board.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
+const FILES = ['index.html', 'ayar.js', 'board.js', 'yaris.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
 async function bindDownload() {
   const b = $('#dl'); if (!b) return;
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { }

@@ -122,16 +122,40 @@ const LESSONS = [
 <p><b>Woolsey kuralı:</b> Rakibin take mi pass mı edeceğinden emin değilsen, double et. Rakip yanlış karar verirse kazanırsın; doğru karar sınırdaysa zaten yakın bir pozisyondasın. <b>PRaT</b> (Position, Race, Threats) yaygın bir kontrol çerçevesidir: pozisyon gücü, yarış durumu ve tehditler (vuruş, kapanma). Üçünde de öndeysen genellikle double; ikisinde öndeysen düşün; birinde öndeysen genellikle değil.</p>
 <h3>Para oyunu kuralları</h3>
 <p>Jacoby kuralı (küp çevrilmeden gammon sayılmaz) para oyununda too good eşiğini değiştirir: Jacoby varken gammon için oynamaya devam etmek anlamsızdır, önce double etmen gerekir. Bu uygulamadaki para sınavları <b>Jacoby kapalı, beaver kapalı</b> olarak hesaplanmıştır; turnuva maçlarıyla uyumlu olması için.</p>` },
-  { id: 'yaris', no: 7, t: 'Yarışta küp formülleri', area: 'yaris', s: '8-9-12 kuralı, Thorp, Keith ve Kleinman sayımları; hesap makinesiyle.', race: true, html: `
-<p>Temas bittiğinde küp kararı büyük ölçüde hesaplanabilir. Aşağıdaki kurallar Tom Keith'in karşılaştırmalı çalışmasındaki tanımlardır. Hepsi yaklaşık yöntemlerdir; tahta üzerindeki boşluk ve yığılma (wastage) ile taş sayısı farkı sonucu değiştirebilir. Sınavda motorun kararıyla formüllerin uyuşmadığı pozisyonlar bilerek bırakılmıştır.</p>
-<h3>8-9-12 kuralı (düz pip sayısı)</h3>
-<p>Sıra sende. Önde olduğun fark, kendi pip sayının <b>%8</b>'i veya fazlasıysa double; <b>%9</b>'u veya fazlasıysa redouble. Rakip, fark senin sayının <b>%12</b>'si veya daha azıysa take eder.</p>
-<h3>Thorp sayımı</h3>
-<p>Her taraf için: pip sayısı + 2 × (tahtadaki taş sayısı) + (1 numaralı hanedeki taş sayısı) − (ev tahtasında dolu hane sayısı). Sıra sendeyse kendi sayına %10 ekle (Robertie'nin sürümünde yalnızca sayı 30'dan büyükse). Senin sayın rakibinkinden en fazla 2 büyükse double; en fazla 1 büyükse redouble. Rakip, kendi sayısı seninkinden en fazla 2 büyükse take eder.</p>
-<h3>Keith sayımı</h3>
-<p>Her taraf için pip sayısına ekle: 1 numaralı hanede 1'den fazla her taş için 2; 2 numaralı hanede 1'den fazla her taş için 1; 3 numaralı hanede 3'ten fazla her taş için 1; 4, 5 ve 6 numaralı hanelerde her boş hane için 1. Sıra sendeyse kendi sayını yedide bir artır (aşağı yuvarla). Senin sayın rakibinkini en fazla 4 aşıyorsa double; en fazla 3 aşıyorsa redouble. Rakip, senin sayın onunkini en az 2 aşıyorsa take eder.</p>
-<h3>Kleinman sayımı</h3>
-<p>D = pip farkı, S = pip toplamı. Önde olan sıradaysa <b>K = (D + 4)² / (S − 4)</b>; geride olan sıradaysa K = (D − 4)² / (S + 4). K = 1 için önde olanın kazanma şansı yaklaşık %76, K = 3 için %89, K = 4 için %92, K = 5 için %95; K ≥ 5 için yaklaşık (90 + K)%. Kleinman sayımı özellikle uzak, dengesiz yarışlarda kazanma şansını tahmin etmek içindir; orta uzunluktaki yarışlarda Keith daha güvenilirdir.</p>` },
+  { id: 'yaris', no: 7, t: 'Yarışta küp formülleri', area: 'yaris', s: '8-9-12 kuralı, Thorp, Keith ve Kleinman sayımları; adım adım örnekler, hesap makinesi ve zarla deneme.', race: true, html: `
+<p>Temas bittiğinde iki taraf yalnızca zarla yarışır. Küp kararı için tek soru kalır: <b>ne kadar öndeyim?</b> Dört yöntem de bunu ölçer ve üç cevaptan birini verir:</p>
+<ul><li><b>No double:</b> avantajın henüz az, zar at.</li><li><b>Double / take:</b> küpü ver, rakip kabul etmeli.</li><li><b>Double / pass:</b> küpü ver, rakip bırakmalı.</li></ul>
+<p>Düz pip sayısı her zaman yetmez. 1 numaralı haneye yığılan taşlar az pip sayılır ama toplanırken zarı boşa harcar; boş haneler de öyle. Buna <b>israf</b> (wastage) denir. Thorp ve Keith bu israfı da sayar.</p>
+<h2>Hangisini kullanmalı?</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Yöntem</th><th>Ne zaman?</th><th>Zorluk</th><th>Double hatası</th><th>Take hatası</th></tr></thead><tbody>
+<tr><td><b>8-9-12</b></td><td>Çabuk tahmin; uzun ve düzgün dağılmış yarışlar</td><td>Kolay</td><td>2064</td><td>7494</td></tr>
+<tr><td><b>Thorp</b></td><td>İsrafı hesaba katan, ezberi kolay yöntem</td><td>Orta</td><td>574</td><td>1712</td></tr>
+<tr><td><b>Keith</b></td><td>Masadaki asıl yöntemin bu olsun: ölçülen üç yöntemin en isabetlisi</td><td>Orta</td><td>349</td><td>634</td></tr>
+<tr><td><b>Kleinman</b></td><td>Kazanma şansını yüzde olarak görmek; farkın çok açıldığı yarışlar</td><td>Zor</td><td>ölçülmedi</td><td>ölçülmedi</td></tr></tbody></table></div>
+<p class="small muted">Hata sütunları, Tom Keith'in 280.721 yarış pozisyonunda ölçtüğü toplam hatadır; küçük olan iyidir. Thorp'ta %10'un yalnızca 30'un üstünde eklendiği sürüm ölçülmüştür.</p>
+<p>Aşağıdaki dört örnek aynı pozisyonla başlar; böylece yöntemleri karşılaştırabilirsin. "İleri" ile her adımda neyin sayıldığını tahtada gör.</p>
+<h2>1. 8-9-12 kuralı</h2>
+<p><b>Fikir:</b> Önde olduğun pip, kendi pipinin yüzde kaçı?</p>
+<ul><li><b>%8 ve üstü:</b> double</li><li><b>%9 ve üstü:</b> redouble</li><li><b>%12'ye kadar:</b> rakip take eder, üstünde pass</li></ul>
+<div data-yar="oran"></div>
+<p><b>Dikkat:</b> İsrafı hiç görmez. 1 ve 2 numaralı hanelerde yığılma varsa Keith'e geç.</p>
+<h2>2. Thorp sayımı</h2>
+<p><b>Fikir:</b> Pip sayısını taş sayısına ve dağılıma göre düzelt, sonra iki sayıyı karşılaştır.</p>
+<p class="fx">Sayı = pip + 2 × taş + 1. hanedeki taş − evdeki dolu hane</p>
+<ul><li>Sıra sendeyse ve sayın 30'dan büyükse <b>kendi sayına %10 ekle</b>.</li><li><b>Double:</b> sayın rakibinkinden en fazla 2 büyük.</li><li><b>Redouble:</b> en fazla 1 büyük.</li><li><b>Take:</b> rakibin sayısı seninkinden en fazla 2 büyük.</li></ul>
+<div data-yar="thorp"></div>
+<h2>3. Keith sayımı</h2>
+<p><b>Fikir:</b> Yalnızca kötü duran taşlara ve boşluklara ceza yaz. Düzgün pozisyonda pipe hiçbir şey eklenmez.</p>
+<ul><li><b>1. hane:</b> 1'den fazla her taşa +2</li><li><b>2. hane:</b> 1'den fazla her taşa +1</li><li><b>3. hane:</b> 3'ten fazla her taşa +1</li><li><b>4, 5, 6:</b> her boş haneye +1</li></ul>
+<p>Sıra sendeyse kendi sayını <b>yedide bir</b> artır, küsuratı at. Sonra sayının rakibinkini ne kadar aştığına bak: <b>en fazla 4</b> ise double, <b>en fazla 3</b> ise redouble. Fark <b>2 ya da daha çoksa</b> rakip take eder, daha azsa bırakır.</p>
+<div data-yar="keith"></div>
+<h2>4. Kleinman sayımı</h2>
+<p><b>Fikir:</b> Farkı yarışın uzunluğuyla birlikte değerlendirip kazanma şansını yüzde olarak bul. 10 pip fark kısa yarışta çok, uzun yarışta azdır.</p>
+<p class="fx">Önde olan atacaksa: K = (D + 4)² ÷ (S − 4)<br>Geride olan atacaksa: K = (D − 4)² ÷ (S + 4)</p>
+<p>D iki pipin farkı, S toplamıdır. K büyüdükçe avantajlı tarafın şansı artar. Şansın <b>%68</b> olunca double, <b>%71</b> olunca redouble. <b>K = 1,2</b> yaklaşık %78 demektir; bunun üstünde rakip bırakır.</p>
+<div data-yar="kleinman"></div>
+<p><b>Dikkat:</b> Yalnızca pipe bakar, yığılmayı ve boşlukları görmez.</p>
+<p class="small muted">Bütün yöntemler yaklaşıktır ve bazen birbirinden ayrılır. Aşağıda ve sınavda motorla uyuşmadıkları pozisyonlar bilerek bırakıldı.</p>` },
   { id: 'mac', no: 8, t: 'Maç oyunu ve skor', area: 'mac', s: 'Maç eşdeğer tablosu (Kazaross-XG2), Crawford, skora göre take point ve gammon değeri.', match: true, html: `
 <p>Turnuvada küp kararı para oyunundaki equity'ye göre değil, <b>maçı kazanma olasılığına</b> (MWC, match winning chances) göre verilir. Bunun aracı maç eşdeğer tablosudur (MET). Bu uygulama GNU Backgammon ile dağıtılan <b>Kazaross-XG2</b> tablosunu kullanır.</p>
 <h3>Skora göre take point (ölü küp)</h3>

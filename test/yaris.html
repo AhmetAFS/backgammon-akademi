@@ -1,0 +1,33 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Yarış yöntemleri testi</title><pre id="out">Çalışıyor…</pre>
+<script src="../ayar.js"></script><script src="../board.js"></script><script src="../data.js"></script><script src="../engine.js"></script><script src="../engine-bin.js"></script><script src="../oyun-kural.js"></script><script src="../yaris.js"></script>
+<script>
+(async () => {
+  const out = []; let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n + ' ' + x); };
+  const side = o => { const a = new Array(25).fill(0); for (const k in o) a[k - 1] = o[k]; return a; }, M = b => Object.fromEntries(YARIS.methods(b).map(m => [m.id, m])), pos = (m, o) => [side(o), side(m)];
+  const cell = (m, l) => m.steps.flatMap(s => s.r).find(r => r[0] === l);
+  // makaledeki örnek: 80'e 90 — double, redouble, pass
+  let x = M(pos({ 20: 4 }, { 18: 5 })).oran; ok('8-9-12: 80–90', x.d && x.re && !x.t);
+  x = M(pos({ 20: 5 }, { 18: 6 })).oran; ok('8-9-12: tam %8 double, %12 take', x.zone.i === 1 && !x.re && M(pos({ 20: 5 }, { 16: 7 })).oran.zone.i === 1);
+  // elle hesap: Keith 1.hane 4 taş (+6), 2.hane 3 (+2), 3.hane 5 (+2), 5 ve 6 boş (+2)
+  x = M(pos({ 1: 4, 2: 3, 3: 5, 4: 1 }, { 6: 5, 5: 5, 4: 5 })).keith; ok('Keith elle hesap', cell(x, 'Pip')[1] === 29 && cell(x, 'Toplam')[1] === 41 && cell(x, 'Yedide bir eklenince')[1] === 46 && cell(x, 'Toplam')[2] === 75);
+  x = M(pos({ 6: 5, 5: 5, 4: 3, 1: 2 }, { 6: 5, 5: 5, 4: 5 })).thorp; ok('Thorp elle hesap', cell(x, 'Toplam')[1] === 69 + 30 + 2 - 4 && cell(x, '%10 eklenince')[1] === '106,7' && cell(x, 'Toplam')[2] === 75 + 30 - 3);
+  x = M(pos({ 6: 2, 5: 2 }, { 6: 2, 5: 2 })).thorp; ok('Thorp: 30 ve altında ekleme yok', cell(x, 'Toplam')[1] === 28 && cell(x, '%10 eklenince')[1] === '28');
+  x = M(pos({ 20: 3 }, { 20: 4 })).kleinman; ok('Kleinman: 60–80, K ≈ 4,2', Math.abs(x.K - 576 / 136) < 1e-9 && x.win > .92 && x.win < .94);
+  ok('Kleinman eğrisi tabloyla aynı', [[1, 76], [2, 84], [3, 89], [4, 92], [5, 95], [6, 96], [7, 97], [8, 98]].every(([k, p]) => Math.abs(YARIS.kWin(k) * 100 - p) <= .8), [1, 2, 3, 4, 5, 6, 7, 8].map(k => (YARIS.kWin(k) * 100).toFixed(1)).join(' '));
+  x = M(pos({ 20: 4 }, { 20: 3 })).kleinman; ok('Kleinman: geride olan', x.win < .2 && x.zone.i === 0 && Math.abs(x.K - 256 / 144) < 1e-9);
+  // bağımsız ikinci yazım (tam sayılarla) ile bütün sorularda ve rastgele pozisyonlarda aynı karar
+  const pip = s => s.reduce((a, c, i) => a + c * (i + 1), 0), R = n => Math.floor(Math.random() * n), rnd = () => { const a = new Array(25).fill(0), n = 2 + R(14); for (let i = 0; i < n; i++) a[R(Math.random() < .7 ? 6 : 12)]++; return a; };
+  const kc = s => pip(s) + 2 * Math.max(0, s[0] - 1) + Math.max(0, s[1] - 1) + Math.max(0, s[2] - 3) + [3, 4, 5].filter(i => !s[i]).length, tc = s => pip(s) + 2 * s.reduce((a, c) => a + c, 0) + s[0] - s.slice(0, 6).filter(c => c).length;
+  const L = BG_DATA.race.map(q => q.b); for (let i = 0; i < 3000; i++) L.push([rnd(), rnd()]);
+  let diff = 0, broke = 0; for (const b of L) { const m = M(b), a = pip(b[1]), o = pip(b[0]), kd = kc(b[1]) + Math.floor(kc(b[1]) / 7) - kc(b[0]), t1 = tc(b[1]), T = t1 > 30 ? 11 * t1 : 10 * t1, O = 10 * tc(b[0]);
+    if (m.oran.d !== (100 * (o - a) >= 8 * a) || (m.oran.d && m.oran.t !== (100 * (o - a) <= 12 * a)) || m.keith.d !== (kd <= 4) || m.keith.t !== (kd >= 2) || m.thorp.d !== (T <= O + 20) || m.thorp.t !== (O <= T + 20)) diff++;
+    if (/NaN|undefined|Infinity/.test(YARIS.list(b, { dbl: true, take: true }, true))) broke++;
+    for (const k of ['keith', 'thorp']) for (const c of [1, 2]) { const rows = m[k].steps.flatMap(s => s.r), j = rows.findIndex(r => r[0] === 'Toplam'), n = v => +String(v).replace('−', '-'); if (rows.slice(0, j).reduce((s, r) => s + n(r[c]), 0) !== rows[j][c]) broke++; } }
+  ok('kararlar ikinci yazımla aynı', !diff, `${L.length} pozisyon, ${diff} fark`); ok('gösterilen satırlar toplamı veriyor', !broke, broke + ' hata');
+  const ref = BG_DATA.race; ok('motorla uyum (bilgi)', true, Object.keys(YARIS.NAMES).map(id => `${id} ${ref.filter(q => { const m = M(q.b)[id]; return m.d === (q.act === 'D') && (!m.d || m.t === q.take); }).length}/${ref.length}`).join(', '));
+  // zarla deneme motorun hesabına yakın olmalı
+  const B = BG_BIN, u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)); await BGEngine.init(u8(B.wasm), u8(B.wd), u8(B.os), B.met);
+  const q = ref[0], t0 = performance.now(), w = await YARIS.race(BGEngine, q.b, 400, () => true), p = w / 400; ok('zarla deneme', Math.abs(p - q.p[0]) < 4 * Math.sqrt(q.p[0] * (1 - q.p[0]) / 400) + .02, `%${(p * 100).toFixed(1)}, motor %${(q.p[0] * 100).toFixed(1)}, ${Math.round(performance.now() - t0)} ms`);
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+})().catch(e => document.getElementById('out').textContent = 'HATA ' + e.stack);
+</script>
