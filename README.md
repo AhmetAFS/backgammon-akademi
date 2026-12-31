@@ -29,16 +29,17 @@ Turnuva oyuncuları için Türkçe tavla eğitim uygulaması. İnternetsiz çal�
 | `yedek.js` | Gelişim yedeği: dosya denetimi ve birleştirme |
 | `analiz.js` | Pozisyon analizi ve motorun yüklenmesi |
 | `ayar.js` | Kişisel ayarlar: takma ad, renkler, tahta, düğmeler, sesler |
+| `yenilik.js` | Yeni sürümün ilk açılışında çıkan özet, sürüm listesi ve güncelleme uyarısı |
 | `yaris.js` | Yarışta küp yöntemleri: adım adım hesap, örnekler, zarla deneme |
 | `board.js` | Tahta, zar ve küp çizimi |
 | `engine.js`, `engine-bin.js` | GNU Backgammon motoru (WebAssembly) ve JS sarmalayıcısı |
 | `content.js`, `data.js` | Ders içeriği ve soru pozisyonları |
 | `engine-src/` | Motorun GNU Backgammon kaynak arşivi ve bağlantı kodu |
-| `sw.js` | İnternetsiz kullanım önbelleği; dosyalar değişince sürüm numarasını artır |
+| `sw.js` | İnternetsiz kullanım önbelleği; dosyalar değişince sürüm numarasını artır ve `yenilik.js` içindeki listeye aynı numarayla ne değiştiğini yaz |
 
 ## Test
 
-Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi, `test/calisma.html` günlük çalışmayı, `test/gelisim.html` gelişim grafiği ile hata raporunun hesaplarını, `test/mac.html` .mat dosyası yazma ve okumayı, `test/neden.html` hata nedeni hesaplarını, `test/toplama.html` taş toplama sorularını, `test/yaris.html` yarış yöntemlerini, `test/ayar.html` ayarları ve renklerin okunurluğunu sınar.
+Klasörü yerel bir web sunucusuyla aç ve `test/index.html` sayfasına git. Yasal hamleleri GNU Backgammon'ın hamle üreticisiyle karşılaştırır. `test/yedek.html` yedekleme ve birleştirmeyi, `test/calisma.html` günlük çalışmayı, `test/gelisim.html` gelişim grafiği ile hata raporunun hesaplarını, `test/mac.html` .mat dosyası yazma ve okumayı, `test/neden.html` hata nedeni hesaplarını, `test/toplama.html` taş toplama sorularını, `test/yenilik.html` sürüm özetini, `test/yaris.html` yarış yöntemlerini, `test/ayar.html` ayarları ve renklerin okunurluğunu sınar.
 
 ## Lisans
 

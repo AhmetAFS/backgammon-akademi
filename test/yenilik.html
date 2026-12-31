@@ -1,0 +1,27 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Yenilikler testi</title><pre id="out">Çalışıyor…</pre><div id="main"></div>
+<script>
+(async () => {
+  const out = []; let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; out.push((v ? 'GEÇTİ ' : 'KALDI ') + n + ' ' + x); };
+  const src = await (await fetch('../yenilik.js', { cache: 'reload' })).text(), sw = await (await fetch('../sw.js', { cache: 'reload' })).text(), app = await (await fetch('../app.js', { cache: 'reload' })).text(), html = await (await fetch('../index.html', { cache: 'reload' })).text();
+  const K = 'bgAkademi.surum.v1', eskiKayit = { ...localStorage };
+  // her çağrı uygulamanın yeniden açılması gibidir
+  const ac = (kur, hash = '') => { localStorage.clear(); for (const k in kur) localStorage.setItem(k, kur[k]); history.replaceState(null, '', location.pathname + hash); document.querySelectorAll('dialog').forEach(d => d.remove()); const Y = new Function(src + ';return YENILIK')(); Y.basla(); return [Y, document.querySelector('dialog')]; };
+  const bitti = () => new Promise(r => setTimeout(r, 30)), kapat = (d, nasil = () => d.close()) => new Promise(r => { d.addEventListener('close', () => setTimeout(r, 0)); nasil(); });
+  let [Y, d] = ac({}); const v = Y.SON;
+  ok('sürüm sw.js ile aynı', sw.includes(`'bg-akademi-v${v}'`), v); ok('sürümler sıralı ve dolu', Y.LISTE.every((x, i, a) => x.m.length && x.t && (!i || x.v === a[i - 1].v - 1)));
+  ok('yeni kullanıcıya gösterilmez', !d && +localStorage.getItem(K) === v);
+  [Y, d] = ac({ 'bgAkademi.v1': '{}' }); ok('numarasız eski kullanıcı yalnız son sürümü görür', d && d.open && d.innerText.includes('Sürüm ' + v) && !d.querySelector('h3'));
+  ok('kapanmadan görüldü sayılmaz', !localStorage.getItem(K)); await kapat(d, () => d.querySelector('button').click()); ok('Tamam kapatır ve kaydeder', !document.querySelector('dialog') && +localStorage.getItem(K) === v);
+  [, d] = ac({ [K]: v, 'bgAkademi.v1': '{}' }); ok('ikinci açılışta çıkmaz', !d);
+  [, d] = ac({ [K]: v - 2 }); ok('atlanan sürümler de listelenir', d && d.querySelectorAll('.ynl ul').length === 2);
+  [, d] = ac({ [K]: 1 }); ok('en çok üç sürüm ve bağlantı', d && d.querySelectorAll('.ynl ul').length === 3 && d.querySelector('a[href="#yenilikler"]')); await kapat(d); ok('düğmesiz kapanınca da kaydeder', +localStorage.getItem(K) === v);
+  [, d] = ac({ [K]: v - 1 }, '#oyna'); ok('maçın üstüne açılmaz', !d); location.hash = '#program'; await bitti(); d = document.querySelector('dialog'); ok('maçtan çıkınca açılır', d && d.open); if (d) await kapat(d);
+  [, d] = ac({ [K]: 'bozuk', 'bgAkademi.v1': '{}' }); ok('bozuk kayıt', !!d); if (d) await kapat(d);
+  [, d] = ac({ [K]: v + 5 }); ok('daha yeni kayıt sorun çıkarmaz', !d);
+  ok('bütün betikler önbellekte ve zipte', [...html.matchAll(/<script src="([^"]+)"/g)].every(m => sw.includes(`'${m[1]}'`) && app.includes(`'${m[1]}'`)));
+  Y.view(); ok('Yenilikler sayfası', document.querySelectorAll('#main .card').length === Y.LISTE.length); document.querySelector('#main').innerHTML = '';
+  dispatchEvent(new Event('pointerdown')); Y.hazir(); Y.hazir(); const u = document.querySelectorAll('.ynh'); ok('kullanım sırasında tek uyarı çıkar', u.length === 1); u[0].querySelectorAll('button')[1].click(); ok('Sonra uyarıyı kapatır', !document.querySelector('.ynh'));
+  localStorage.clear(); for (const k in eskiKayit) localStorage.setItem(k, eskiKayit[k]);
+  document.getElementById('out').textContent = (bad ? bad + ' TEST KALDI\n' : 'TÜM TESTLER GEÇTİ\n') + out.join('\n');
+})().catch(e => document.getElementById('out').textContent = 'HATA ' + e.stack);
+</script>

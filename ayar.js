@@ -107,7 +107,7 @@ const AYAR = (() => {
 <div class="card"><h2>Ses ve hareket</h2>${anahtar('zar', 'Zar sesi')}${anahtar('tasSes', 'Taş ve küp sesi')}${anahtar('cevapSes', 'Doğru, yanlış ve maç sonu sesleri')}
 <label class="vol"><b>Ses düzeyi</b><input type="range" id="ssv" min="0" max="100" step="5" value="${A.ses}"><output id="sso">${A.ses}</output></label>
 ${navigator.vibrate ? anahtar('titre', 'Titreşim', 'Zar atınca ve taş kırılınca') : ''}<div class="row"><button class="btn sm" id="ssd">Sesi dene</button></div><p class="small muted">Telefon sessizdeyse sesler duyulmayabilir.</p>${satir('hiz')}</div>
-<div class="row"><a class="btn" href="#gelisim">Yedek al ya da yükle</a><button class="btn ghost" id="srs">Varsayılan ayarlara dön</button></div><p class="small muted" id="sms" role="status"></p></section>`;
+<div class="row"><a class="btn" href="#gelisim">Yedek al ya da yükle</a><a class="btn" href="#yenilikler">Yenilikler</a><button class="btn ghost" id="srs">Varsayılan ayarlara dön</button></div><p class="small muted" id="sms" role="status"></p></section>`;
     ciz();
     const degis = (k, v) => {
       if (!set(k, v)) $('#sms').textContent = 'Ayar bu oturumda geçerli; depolama alanı kapalı ya da dolu olduğu için saklanamadı.';

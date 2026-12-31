@@ -169,6 +169,7 @@ function route() {
   if (h === 'analiz') return ANALIZ.view();
   if (h === 'oyna') return OYUN.view();
   if (h === 'ayarlar') return AYAR.view();
+  if (h === 'yenilikler') return YENILIK.view();
   if (h === 'dersler') return lessons();
   return home();
 }
@@ -362,7 +363,7 @@ function bindRev() {
     startQuiz('Tekrar seti: ' + (a === 'mix' ? 'karışık' : AREAS[a][0]), ids, '#gelisim');
   });
 }
-const FILES = ['index.html', 'ayar.js', 'board.js', 'yaris.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
+const FILES = ['index.html', 'ayar.js', 'yenilik.js', 'board.js', 'yaris.js', 'content.js', 'engine.js', 'analiz.js', 'oyun-kural.js', 'oyun.js', 'yedek.js', 'calisma.js', 'gelisim.js', 'mac.js', 'cevap.js', 'neden.js', 'toplama.js', 'app.js', 'data.js', 'engine-bin.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'BENIOKU.txt', 'engine-src/glue.c', 'engine-src/shim/glib.h', 'engine-src/shim/config.h'];
 async function bindDownload() {
   const b = $('#dl'); if (!b) return;
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { }
@@ -528,6 +529,6 @@ function pipQ(it) {
 /* ---------- açılış ---------- */
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // yenilemede sayfa üstten açılır
 addEventListener('hashchange', route);
-(window.BG_DATA ? Promise.resolve(window.BG_DATA) : fetch('data.json').then(r => r.json())).then(d => { D = d; ITEMS = allItems(); ITEMS.forEach(x => BYID[x.id] = x); route(); })
+(window.BG_DATA ? Promise.resolve(window.BG_DATA) : fetch('data.json').then(r => r.json())).then(d => { D = d; ITEMS = allItems(); ITEMS.forEach(x => BYID[x.id] = x); route(); YENILIK.basla(); })
   .catch(() => { main().innerHTML = '<section class="wrap"><h1>Veri yüklenemedi</h1><p>Sayfayı yenilemeyi dene.</p></section>'; });
 }
